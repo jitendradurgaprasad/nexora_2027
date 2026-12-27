@@ -3,6 +3,9 @@
   "framework": null,
   "buildCommand": "",
   "outputDirectory": "public",
+  "proxy": {
+    "entrypoint": "proxy.js"
+  },
   "rewrites": [
     { "source": "/volunteer", "destination": "/volunteer.html" },
     { "source": "/privacy", "destination": "/privacy.html" },

@@ -9,6 +9,7 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
+    "@vercel/functions": "^4.0.8",
     "google-auth-library": "^9.15.1",
     "qrcode": "^1.5.4",
     "xlsx": "^0.18.5"
