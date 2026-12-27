@@ -56,26 +56,49 @@
 
     async unlockAndStartMusic() {
       this.ensureContext();
-      if (this.musicStarted) return;
-      this.musicStarted = true;
+      if (this.musicStarted) return true;
+      if (this.startingMusic) return false;
+      this.startingMusic = true;
 
-      // Try real MP3 track first if user placed public/assets/animal-theme.mp3
+      // Play uploaded background track continuously in an infinite loop
+      const trackUrl = '/assets/animal-theme.mp3?v=2';
       try {
-        const head = await fetch('/assets/animal-theme.mp3', { method: 'HEAD' });
-        if (head.ok) {
-          this.bgAudioEl = new Audio('/assets/animal-theme.mp3');
+        if (!this.bgAudioEl) {
+          const head = await fetch(trackUrl, { method: 'HEAD' });
+          if (head.ok) {
+            const el = new Audio(trackUrl);
+            el.loop = true;
+            el.preload = 'auto';
+            el.volume = 0.95;
+            el.muted = this.muted;
+            el.addEventListener('ended', () => {
+              el.currentTime = 0;
+              el.play().catch(() => {});
+            });
+            this.bgAudioEl = el;
+          }
+        }
+
+        if (this.bgAudioEl) {
           this.bgAudioEl.loop = true;
-          this.bgAudioEl.volume = 0.95;
           this.bgAudioEl.muted = this.muted;
           await this.bgAudioEl.play();
           this.usingExternalTrack = true;
-          return;
+          this.musicStarted = true;
+          return true;
         }
       } catch {
-        // Fall back to synthesized movie theme below
+        // Autoplay may be blocked until first user gesture; keep track ready for retry
+        if (this.bgAudioEl) {
+          return false;
+        }
+      } finally {
+        this.startingMusic = false;
       }
 
+      this.musicStarted = true;
       this.startAnimalThemeLoop();
+      return true;
     }
 
     setMuted(nextMuted) {
@@ -355,12 +378,26 @@
     if (floatBtn) floatBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.toggleMute(); });
     if (hudBtn) hudBtn.addEventListener('click', () => audio.toggleMute());
 
-    const firstInteract = () => {
-      audio.unlockAndStartMusic();
+    const removeInteractListeners = () => {
       window.removeEventListener('pointerdown', firstInteract);
+      window.removeEventListener('touchstart', firstInteract);
       window.removeEventListener('keydown', firstInteract);
     };
+
+    const firstInteract = async () => {
+      const started = await audio.unlockAndStartMusic();
+      if (started) {
+        removeInteractListeners();
+      }
+    };
+
+    // Try immediate autoplay; if blocked by browser policy, start on first tap/click/key
+    audio.unlockAndStartMusic().then((started) => {
+      if (started) removeInteractListeners();
+    });
+
     window.addEventListener('pointerdown', firstInteract);
+    window.addEventListener('touchstart', firstInteract, { passive: true });
     window.addEventListener('keydown', firstInteract);
   });
 })();
