@@ -1,6 +1,7 @@
 /* =========================================================
-   NEXORA 2K27 — ANIMAL MOVIE MASS BGM & WEAPON SFX ENGINE
-   Full-volume compressed cinema audio + persistent mute
+   NEXORA 2K27 — BACKGROUND MOVIE THEME & WEAPON SFX ENGINE
+   Plays /assets/animal-theme.mp3 if present; falls back to
+   cinematic whistle + choir + war-drum Web Audio theme.
 ========================================================= */
 (() => {
   'use strict';
@@ -16,6 +17,8 @@
       this.musicStarted = false;
       this.stepIndex = 0;
       this.loopTimer = null;
+      this.bgAudioEl = null;
+      this.usingExternalTrack = false;
     }
 
     ensureContext() {
@@ -24,7 +27,6 @@
         if (!AudioCtx) return false;
         this.ctx = new AudioCtx();
 
-        // Theatre limiter/compressor for full, punchy, zero-clipping sound
         this.compressor = this.ctx.createDynamicsCompressor();
         this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
         this.compressor.knee.setValueAtTime(12, this.ctx.currentTime);
@@ -41,7 +43,6 @@
         this.musicGain.gain.value = 0.72;
         this.musicGain.connect(this.masterGain);
 
-        // Precompute white noise buffer for snare hits, sword slashes & thunder
         const len = this.ctx.sampleRate * 1.5;
         this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const data = this.noiseBuffer.getChannelData(0);
@@ -53,17 +54,39 @@
       return true;
     }
 
-    unlockAndStartMusic() {
-      if (!this.ensureContext()) return;
-      if (!this.musicStarted) {
-        this.musicStarted = true;
-        this.startAnimalThemeLoop();
+    async unlockAndStartMusic() {
+      this.ensureContext();
+      if (this.musicStarted) return;
+      this.musicStarted = true;
+
+      // Try real MP3 track first if user placed public/assets/animal-theme.mp3
+      try {
+        const head = await fetch('/assets/animal-theme.mp3', { method: 'HEAD' });
+        if (head.ok) {
+          this.bgAudioEl = new Audio('/assets/animal-theme.mp3');
+          this.bgAudioEl.loop = true;
+          this.bgAudioEl.volume = 0.95;
+          this.bgAudioEl.muted = this.muted;
+          await this.bgAudioEl.play();
+          this.usingExternalTrack = true;
+          return;
+        }
+      } catch {
+        // Fall back to synthesized movie theme below
       }
+
+      this.startAnimalThemeLoop();
     }
 
     setMuted(nextMuted) {
       this.muted = Boolean(nextMuted);
       localStorage.setItem('nexora_muted', this.muted ? '1' : '0');
+      if (this.bgAudioEl) {
+        this.bgAudioEl.muted = this.muted;
+        if (!this.muted && this.bgAudioEl.paused) {
+          this.bgAudioEl.play().catch(() => {});
+        }
+      }
       if (this.masterGain && this.ctx) {
         this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1.0, this.ctx.currentTime, 0.03);
       }
@@ -93,58 +116,58 @@
       }
     }
 
-    // ANIMAL MOVIE MASS THEME — Heavy War-Dhol, Aggressive Bass & Heroic Brass Cadence (~124 BPM)
+    // Fallback Cinematic Movie Theme: Haunting Whistle + Deep Choir Drone + Heavy Stomp
     startAnimalThemeLoop() {
-      if (this.loopTimer) return;
-      const stepMs = 240; // 8th-note grid (~125 BPM mass war rhythm)
+      if (this.loopTimer || this.usingExternalTrack) return;
+      const stepMs = 340; // ~88 BPM heavy menacing movie stomp
 
-      // Fierce Animal / Warrior brass & choir melody (D Minor / Phrygian power)
-      const leadMotif = [
-        293.66, 293.66, 349.23, 392.0, 440.0, 440.0, 466.16, 440.0,
-        392.0, 349.23, 329.63, 293.66, 261.63, 293.66, 0, 220.0,
-        293.66, 293.66, 440.0, 466.16, 523.25, 466.16, 440.0, 392.0,
-        349.23, 392.0, 349.23, 311.13, 293.66, 293.66, 220.0, 293.66,
+      // Haunting whistle melody (slow, cinematic, dramatic vibrato)
+      const whistleNotes = [
+        587.33, 0, 659.25, 698.46, 659.25, 0, 587.33, 523.25,
+        587.33, 0, 440.0, 0, 523.25, 587.33, 0, 0,
+        587.33, 0, 698.46, 783.99, 698.46, 659.25, 587.33, 523.25,
+        440.0, 466.16, 440.0, 0, 293.66, 0, 0, 0,
       ];
 
-      const bassLine = [
-        73.42, 73.42, 73.42, 87.31, 98.0, 73.42, 110.0, 98.0,
-        73.42, 73.42, 65.41, 73.42, 58.27, 65.41, 73.42, 55.0,
+      const bassRoot = [
+        73.42, 73.42, 73.42, 73.42, 65.41, 65.41, 58.27, 65.41,
+        73.42, 73.42, 55.0, 55.0, 58.27, 65.41, 73.42, 55.0,
       ];
 
       this.loopTimer = setInterval(() => {
-        if (!this.ctx || this.ctx.state !== 'running' || this.muted) {
+        if (!this.ctx || this.ctx.state !== 'running' || this.muted || this.usingExternalTrack) {
           this.stepIndex = (this.stepIndex + 1) % 32;
           return;
         }
         const now = this.ctx.currentTime;
         const step = this.stepIndex % 32;
 
-        // 1. Massive Dhol / War Kick on punchy mass beats
-        if (step % 2 === 0 || step % 8 === 3 || step % 16 === 15) {
+        // 1. Heavy Theatre Stomp Kick
+        if (step % 4 === 0 || step % 16 === 10) {
           const dhol = this.ctx.createOscillator();
           const dg = this.ctx.createGain();
           dhol.type = 'sine';
-          dhol.frequency.setValueAtTime(145, now);
-          dhol.frequency.exponentialRampToValueAtTime(36, now + 0.19);
-          dg.gain.setValueAtTime(step % 4 === 0 ? 0.65 : 0.4, now);
-          dg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          dhol.frequency.setValueAtTime(125, now);
+          dhol.frequency.exponentialRampToValueAtTime(34, now + 0.25);
+          dg.gain.setValueAtTime(0.68, now);
+          dg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
           dhol.connect(dg);
           dg.connect(this.musicGain);
           dhol.start(now);
-          dhol.stop(now + 0.23);
+          dhol.stop(now + 0.3);
         }
 
-        // 2. Crisp Dholak / Snare Crack on backbeats (steps 2, 6, 10, 14...)
+        // 2. Metallic Chain / Clack on step 2 & 6
         if (step % 4 === 2 && this.noiseBuffer) {
           const src = this.ctx.createBufferSource();
           src.buffer = this.noiseBuffer;
           const hp = this.ctx.createBiquadFilter();
           hp.type = 'bandpass';
-          hp.frequency.setValueAtTime(1900, now);
-          hp.Q.setValueAtTime(1.2, now);
+          hp.frequency.setValueAtTime(2100, now);
+          hp.Q.setValueAtTime(2.0, now);
           const sg = this.ctx.createGain();
-          sg.gain.setValueAtTime(0.32, now);
-          sg.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          sg.gain.setValueAtTime(0.24, now);
+          sg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
           src.connect(hp);
           hp.connect(sg);
           sg.connect(this.musicGain);
@@ -152,7 +175,7 @@
           src.stop(now + 0.14);
         }
 
-        // 3. Heavy Choir / Brass Power-Chord Drone every 8 steps
+        // 3. Dark Male-Choir Style Low Pad every 8 steps
         if (step % 8 === 0) {
           [146.83, 220.0, 293.66].forEach((f) => {
             const pad = this.ctx.createOscillator();
@@ -161,55 +184,61 @@
             pad.type = 'sawtooth';
             pad.frequency.setValueAtTime(f, now);
             filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(980, now);
+            filter.frequency.setValueAtTime(680, now);
             pg.gain.setValueAtTime(0.001, now);
-            pg.gain.linearRampToValueAtTime(0.11, now + 0.08);
-            pg.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
+            pg.gain.linearRampToValueAtTime(0.11, now + 0.25);
+            pg.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
             pad.connect(filter);
             filter.connect(pg);
             pg.connect(this.musicGain);
             pad.start(now);
-            pad.stop(now + 1.9);
+            pad.stop(now + 2.65);
           });
         }
 
-        // 4. Driving Aggressive Sub-Bass
-        const bFreq = bassLine[step % bassLine.length];
+        // 4. Growling Sub-Bass Drone
+        const bFreq = bassRoot[step % bassRoot.length];
         const bass = this.ctx.createOscillator();
         const bFilter = this.ctx.createBiquadFilter();
         const bg = this.ctx.createGain();
         bass.type = 'sawtooth';
         bass.frequency.setValueAtTime(bFreq, now);
         bFilter.type = 'lowpass';
-        bFilter.frequency.setValueAtTime(420, now);
-        bg.gain.setValueAtTime(0.28, now);
-        bg.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+        bFilter.frequency.setValueAtTime(340, now);
+        bg.gain.setValueAtTime(0.26, now);
+        bg.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
         bass.connect(bFilter);
         bFilter.connect(bg);
         bg.connect(this.musicGain);
         bass.start(now);
-        bass.stop(now + 0.22);
+        bass.stop(now + 0.32);
 
-        // 5. Heroic Aggressive Brass Lead (doubled octave for mass power)
-        const leadFreq = leadMotif[step];
-        if (leadFreq > 0) {
-          [leadFreq, leadFreq * 0.5].forEach((f, idx) => {
-            const lead = this.ctx.createOscillator();
-            const lg = this.ctx.createGain();
-            const lFilter = this.ctx.createBiquadFilter();
-            lead.type = idx === 0 ? 'sawtooth' : 'triangle';
-            lead.frequency.setValueAtTime(f, now);
-            lFilter.type = 'lowpass';
-            lFilter.frequency.setValueAtTime(2200, now);
-            lg.gain.setValueAtTime(0.001, now);
-            lg.gain.linearRampToValueAtTime(idx === 0 ? 0.16 : 0.12, now + 0.02);
-            lg.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
-            lead.connect(lFilter);
-            lFilter.connect(lg);
-            lg.connect(this.musicGain);
-            lead.start(now);
-            lead.stop(now + 0.24);
-          });
+        // 5. Haunting Movie Whistle Lead with subtle vibrato
+        const wFreq = whistleNotes[step];
+        if (wFreq > 0) {
+          const osc = this.ctx.createOscillator();
+          const vib = this.ctx.createOscillator();
+          const vibGain = this.ctx.createGain();
+          const wg = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(wFreq, now);
+
+          vib.frequency.setValueAtTime(5.2, now);
+          vibGain.gain.setValueAtTime(6, now);
+          vib.connect(vibGain);
+          vibGain.connect(osc.frequency);
+
+          wg.gain.setValueAtTime(0.001, now);
+          wg.gain.linearRampToValueAtTime(0.24, now + 0.06);
+          wg.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+
+          osc.connect(wg);
+          wg.connect(this.musicGain);
+          osc.start(now);
+          vib.start(now);
+          osc.stop(now + 0.65);
+          vib.stop(now + 0.65);
         }
 
         this.stepIndex = (this.stepIndex + 1) % 32;
@@ -232,7 +261,6 @@
       osc.stop(now + duration);
     }
 
-    // Steel Sword Unsheath / Slash ("SHHHING!")
     playSwordSlash() {
       if (this.muted || !this.ensureContext()) return;
       const now = this.ctx.currentTime;
@@ -256,7 +284,6 @@
       this.playTone(1760, 0.28, 'triangle', 0.14, 2400);
     }
 
-    // Heavy Blade / Anvil Clash ("CLANG!")
     playWeaponClash() {
       if (this.muted || !this.ensureContext()) return;
       [620, 987, 1480, 2110].forEach((f, i) => {
@@ -265,7 +292,6 @@
       this.playTone(155, 0.35, 'sine', 0.45, 38);
     }
 
-    // Massive Trident / Thunder Title Impact
     playTridentThunder() {
       if (this.muted || !this.ensureContext()) return;
       const now = this.ctx.currentTime;
