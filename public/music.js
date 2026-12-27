@@ -1,6 +1,6 @@
 /* =========================================================
-   NEXORA 2K27 — SHARED BACKGROUND MUSIC & SOUND ENGINE
-   Visible Mute Control persisted across all pages
+   NEXORA 2K27 — ANIMAL MOVIE STYLE DARK CINEMA THEME & AUDIO
+   Always-visible Mute Control persisted across all pages
 ========================================================= */
 (() => {
   'use strict';
@@ -14,7 +14,6 @@
       this.musicStarted = false;
       this.stepIndex = 0;
       this.loopTimer = null;
-      this.listeners = [];
     }
 
     ensureContext() {
@@ -23,11 +22,11 @@
         if (!AudioCtx) return false;
         this.ctx = new AudioCtx();
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = this.muted ? 0 : 0.85;
+        this.masterGain.gain.value = this.muted ? 0 : 0.88;
         this.masterGain.connect(this.ctx.destination);
 
         this.musicGain = this.ctx.createGain();
-        this.musicGain.gain.value = 0.28;
+        this.musicGain.gain.value = 0.34;
         this.musicGain.connect(this.masterGain);
       }
       if (this.ctx.state === 'suspended') {
@@ -40,7 +39,7 @@
       if (!this.ensureContext()) return;
       if (!this.musicStarted) {
         this.musicStarted = true;
-        this.startAnthemLoop();
+        this.startAnimalThemeLoop();
       }
     }
 
@@ -48,7 +47,7 @@
       this.muted = Boolean(nextMuted);
       localStorage.setItem('nexora_muted', this.muted ? '1' : '0');
       if (this.masterGain && this.ctx) {
-        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime, 0.04);
+        this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.88, this.ctx.currentTime, 0.04);
       }
       this.syncButtons();
       return this.muted;
@@ -76,15 +75,22 @@
       }
     }
 
-    // Uplifting 118 BPM Synth-Anthem Loop (Am -> F -> C -> G)
-    startAnthemLoop() {
+    // Animal Movie Style Dark Action / War-Drum & Brass Theme (D Phrygian Dominant, ~106 BPM)
+    startAnimalThemeLoop() {
       if (this.loopTimer) return;
-      const stepMs = 254; // 8th notes at ~118 BPM
-      const progression = [
-        { bass: 110.0, chord: [220.0, 261.63, 329.63], arp: [440, 523.25, 659.25, 523.25] }, // Am
-        { bass: 87.31, chord: [174.61, 220.0, 261.63], arp: [349.23, 440, 523.25, 440] },   // F
-        { bass: 130.81, chord: [261.63, 329.63, 392.0], arp: [523.25, 659.25, 783.99, 659.25] }, // C
-        { bass: 98.0, chord: [196.0, 246.94, 293.66], arp: [392.0, 493.88, 587.33, 493.88] },  // G
+      const stepMs = 283; // 8th-note grid at ~106 BPM
+
+      // Haunting D Phrygian motif (D - Eb - F# - G - A - Bb - C - D)
+      const leadMotif = [
+        293.66, 0, 311.13, 369.99, 293.66, 0, 440.0, 392.0,
+        369.99, 0, 311.13, 293.66, 261.63, 293.66, 0, 0,
+        293.66, 0, 440.0, 466.16, 440.0, 392.0, 369.99, 311.13,
+        293.66, 311.13, 293.66, 0, 220.0, 293.66, 0, 0,
+      ];
+
+      const bassNotes = [
+        73.42, 73.42, 77.78, 73.42, 73.42, 73.42, 87.31, 82.41,
+        73.42, 73.42, 77.78, 73.42, 65.41, 73.42, 73.42, 55.0,
       ];
 
       this.loopTimer = setInterval(() => {
@@ -92,67 +98,77 @@
           this.stepIndex = (this.stepIndex + 1) % 32;
           return;
         }
-        const bar = Math.floor(this.stepIndex / 8) % 4;
-        const beat = this.stepIndex % 8;
-        const harmony = progression[bar];
         const now = this.ctx.currentTime;
+        const step = this.stepIndex % 32;
 
-        // Warm Pad on beat 0 of each bar
-        if (beat === 0) {
-          harmony.chord.forEach((freq) => {
-            const osc = this.ctx.createOscillator();
-            const g = this.ctx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(freq, now);
-            g.gain.setValueAtTime(0.001, now);
-            g.gain.linearRampToValueAtTime(0.08, now + 0.12);
-            g.gain.exponentialRampToValueAtTime(0.001, now + 1.9);
-            osc.connect(g);
-            g.connect(this.musicGain);
-            osc.start(now);
-            osc.stop(now + 1.95);
+        // 1. Heavy War-Drum / Taiko Kick on strong cinema accents
+        if (step % 4 === 0 || step % 16 === 6 || step % 16 === 14) {
+          const drum = this.ctx.createOscillator();
+          const dg = this.ctx.createGain();
+          drum.type = 'sine';
+          drum.frequency.setValueAtTime(115, now);
+          drum.frequency.exponentialRampToValueAtTime(34, now + 0.22);
+          dg.gain.setValueAtTime(0.42, now);
+          dg.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          drum.connect(dg);
+          dg.connect(this.musicGain);
+          drum.start(now);
+          drum.stop(now + 0.26);
+        }
+
+        // 2. Brooding Low Strings / Drone Pad every 8 steps
+        if (step % 8 === 0) {
+          [146.83, 220.0, 293.66].forEach((f) => {
+            const pad = this.ctx.createOscillator();
+            const pg = this.ctx.createGain();
+            pad.type = 'sawtooth';
+            pad.frequency.setValueAtTime(f, now);
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(620, now);
+            pg.gain.setValueAtTime(0.001, now);
+            pg.gain.linearRampToValueAtTime(0.055, now + 0.25);
+            pg.gain.exponentialRampToValueAtTime(0.001, now + 2.15);
+            pad.connect(filter);
+            filter.connect(pg);
+            pg.connect(this.musicGain);
+            pad.start(now);
+            pad.stop(now + 2.2);
           });
         }
 
-        // Kick pulse on beats 0, 2, 4, 6
-        if (beat % 2 === 0) {
-          const kick = this.ctx.createOscillator();
-          const kg = this.ctx.createGain();
-          kick.type = 'sine';
-          kick.frequency.setValueAtTime(125, now);
-          kick.frequency.exponentialRampToValueAtTime(42, now + 0.14);
-          kg.gain.setValueAtTime(0.28, now);
-          kg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-          kick.connect(kg);
-          kg.connect(this.musicGain);
-          kick.start(now);
-          kick.stop(now + 0.19);
-        }
-
-        // Driving synth bass on every 8th note
+        // 3. Growling Sub-Bass Pulse
+        const bassFreq = bassNotes[step % bassNotes.length];
         const bass = this.ctx.createOscillator();
         const bg = this.ctx.createGain();
         bass.type = 'sawtooth';
-        bass.frequency.setValueAtTime(beat % 2 === 0 ? harmony.bass : harmony.bass * 1.5, now);
-        bg.gain.setValueAtTime(0.075, now);
-        bg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-        bass.connect(bg);
+        bass.frequency.setValueAtTime(bassFreq, now);
+        const bFilter = this.ctx.createBiquadFilter();
+        bFilter.type = 'lowpass';
+        bFilter.frequency.setValueAtTime(280, now);
+        bg.gain.setValueAtTime(0.16, now);
+        bg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        bass.connect(bFilter);
+        bFilter.connect(bg);
         bg.connect(this.musicGain);
         bass.start(now);
-        bass.stop(now + 0.22);
+        bass.stop(now + 0.25);
 
-        // Sparkling arpeggio melody
-        const arpFreq = harmony.arp[beat % 4];
-        const arp = this.ctx.createOscillator();
-        const ag = this.ctx.createGain();
-        arp.type = 'sine';
-        arp.frequency.setValueAtTime(arpFreq, now);
-        ag.gain.setValueAtTime(0.055, now);
-        ag.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-        arp.connect(ag);
-        ag.connect(this.musicGain);
-        arp.start(now);
-        arp.stop(now + 0.2);
+        // 4. Cinematic Brass / Whistle Lead Motif
+        const leadFreq = leadMotif[step];
+        if (leadFreq > 0) {
+          const lead = this.ctx.createOscillator();
+          const lg = this.ctx.createGain();
+          lead.type = 'triangle';
+          lead.frequency.setValueAtTime(leadFreq, now);
+          lg.gain.setValueAtTime(0.001, now);
+          lg.gain.linearRampToValueAtTime(0.13, now + 0.03);
+          lg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          lead.connect(lg);
+          lg.connect(this.musicGain);
+          lead.start(now);
+          lead.stop(now + 0.44);
+        }
 
         this.stepIndex = (this.stepIndex + 1) % 32;
       }, stepMs);
@@ -185,9 +201,9 @@
       this.playTone(140, 1.3, 'sine', 0.28, 32);
       this.playTone(220, 0.85, 'sawtooth', 0.1, 110);
       setTimeout(() => {
-        this.playTone(440, 0.45, 'triangle', 0.09);
-        this.playTone(554.37, 0.45, 'triangle', 0.08);
-        this.playTone(659.25, 0.6, 'triangle', 0.08);
+        this.playTone(293.66, 0.45, 'triangle', 0.1);
+        this.playTone(369.99, 0.45, 'triangle', 0.09);
+        this.playTone(440.0, 0.6, 'triangle', 0.09);
       }, 90);
     }
     playSparkle() {
@@ -195,7 +211,7 @@
       setTimeout(() => this.playTone(880, 0.2, 'sine', 0.09, 1318), 70);
     }
     playBeatNote(lane) {
-      const notes = [261.63, 329.63, 392.0, 523.25];
+      const notes = [293.66, 369.99, 440.0, 587.33];
       this.playTone(notes[lane % 4], 0.16, 'triangle', 0.16);
     }
     playQuestUnlock() {
@@ -218,7 +234,6 @@
     if (floatBtn) floatBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.toggleMute(); });
     if (hudBtn) hudBtn.addEventListener('click', () => audio.toggleMute());
 
-    // Start background music on first user interaction anywhere if not muted
     const firstInteract = () => {
       audio.unlockAndStartMusic();
       window.removeEventListener('pointerdown', firstInteract);

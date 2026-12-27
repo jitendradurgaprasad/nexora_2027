@@ -38,38 +38,20 @@
       </p>
     </div>
 
-    <!-- Volunteer Login Box -->
+    <!-- Volunteer Google-Only Sign In -->
     <div id="volLoginBox" class="scanner-cabinet volunteer-login-box">
       <h3>🛡 VOLUNTEER SIGN IN</h3>
       <p class="small-muted">
-        Sign in with the exact email address authorized by the Admin. Unauthorized accounts are blocked.
+        Click <strong>Continue with Google</strong> and select the email address authorized by the Admin. Unauthorized accounts cannot open the scanner.
       </p>
 
       <div id="volGoogleBtnContainer" class="google-signin-wrap"></div>
       <div id="volGoogleFallback" class="google-fallback hidden">
-        <button type="button" class="google-mock-btn" disabled>
-          <span>G</span> Continue with Google (Authorized Volunteer)
+        <button type="button" id="volGoogleTriggerBtn" class="google-mock-btn active-google-btn">
+          <span>G</span> Continue with Google
         </button>
+        <small id="volGoogleHelpText" class="small-muted"></small>
       </div>
-
-      <div class="or-divider"><span>OR VERIFY AUTHORIZED EMAIL</span></div>
-
-      <form id="volEmailForm" class="otp-form">
-        <label>
-          <span>Authorized Volunteer Email</span>
-          <input type="email" id="volEmailInput" placeholder="e.g. volunteer@mnruniversity.edu.in" required />
-        </label>
-        <button type="submit" class="btn-primary full">✉ Verify Volunteer Access</button>
-      </form>
-
-      <form id="volOtpForm" class="otp-form hidden">
-        <p id="volOtpNotice" class="otp-notice"></p>
-        <label>
-          <span>Enter 6-Digit Verification Code</span>
-          <input type="text" id="volOtpInput" maxlength="6" placeholder="123456" required />
-        </label>
-        <button type="submit" class="btn-primary full">🔓 Open Volunteer Scanner</button>
-      </form>
     </div>
 
     <!-- Volunteer Scanner Workspace -->

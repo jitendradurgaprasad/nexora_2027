@@ -21,12 +21,12 @@ function readLocalDb() {
     const dir = path.dirname(LOCAL_DB_PATH);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     if (!fs.existsSync(LOCAL_DB_PATH)) {
-      return { students: {}, volunteers: {}, otps: {} };
+      return { students: {}, volunteers: {}, sheets: [] };
     }
     const parsed = JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8'));
-    return { students: {}, volunteers: {}, otps: {}, ...parsed };
+    return { students: {}, volunteers: {}, sheets: [], ...parsed };
   } catch {
-    return { students: {}, volunteers: {}, otps: {} };
+    return { students: {}, volunteers: {}, sheets: [] };
   }
 }
 
@@ -81,7 +81,7 @@ async function getAllStudents() {
         email: r.email,
         name: r.name,
         department: r.department,
-        year: r.year,
+        year: Number(r.year) || 1,
         feesStatus: r.fees_status,
         feeAmount: r.fee_amount,
         passId: r.pass_id,
@@ -112,7 +112,7 @@ async function saveStudentsMap(studentsMap) {
       email: s.email,
       name: s.name,
       department: s.department,
-      year: s.year,
+      year: Number(s.year) || 1,
       fees_status: s.feesStatus,
       fee_amount: s.feeAmount,
       pass_id: s.passId || null,
@@ -178,7 +178,7 @@ async function claimPassScan(rollNo, passId, scannerId = 'gate') {
           rollNo: row.roll_no,
           name: row.name,
           department: row.department,
-          year: row.year,
+          year: Number(row.year) || 1,
           feeAmount: row.fee_amount,
           feesStatus: row.fees_status,
         },
@@ -205,7 +205,7 @@ async function claimPassScan(rollNo, passId, scannerId = 'gate') {
         rollNo: updated[0].roll_no,
         name: updated[0].name,
         department: updated[0].department,
-        year: updated[0].year,
+        year: Number(updated[0].year) || 1,
         feeAmount: updated[0].fee_amount,
         feesStatus: updated[0].fees_status,
       },
@@ -248,6 +248,66 @@ async function claimPassScan(rollNo, passId, scannerId = 'gate') {
   db.students[rollNo] = student;
   writeLocalDb(db);
   return { outcome: 'GRANTED', scannedAt: nowIso, student };
+}
+
+// -------------------------------------------------------
+// UPLOADED EXCEL SHEETS HISTORY
+// -------------------------------------------------------
+async function getUploadedSheets() {
+  const mode = getStorageMode();
+  if (mode === 'supabase') {
+    const rows = await supabaseFetch('nexora_sheets?select=*&order=uploaded_at.desc');
+    return rows.map((r) => ({
+      sheetId: r.sheet_id,
+      fileName: r.file_name,
+      uploadedBy: r.uploaded_by,
+      uploadedAt: r.uploaded_at,
+      totalRows: r.total_rows,
+      importedCount: r.imported_count,
+      duplicatesSkipped: r.duplicates_skipped,
+      errorCount: r.error_count,
+      rows: r.rows_json || [],
+    }));
+  }
+  if (mode === 'upstash-kv') {
+    const data = await kvCommand(['GET', 'nexora:sheets']);
+    return data.result ? JSON.parse(data.result) : [];
+  }
+  const db = readLocalDb();
+  return db.sheets || [];
+}
+
+async function saveUploadedSheet(sheetRecord) {
+  const mode = getStorageMode();
+  if (mode === 'supabase') {
+    await supabaseFetch('nexora_sheets', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify([{
+        sheet_id: sheetRecord.sheetId,
+        file_name: sheetRecord.fileName,
+        uploaded_by: sheetRecord.uploadedBy,
+        uploaded_at: sheetRecord.uploadedAt,
+        total_rows: sheetRecord.totalRows,
+        imported_count: sheetRecord.importedCount,
+        duplicates_skipped: sheetRecord.duplicatesSkipped,
+        error_count: sheetRecord.errorCount,
+        rows_json: sheetRecord.rows,
+      }]),
+    });
+    return;
+  }
+  if (mode === 'upstash-kv') {
+    const existing = await getUploadedSheets();
+    existing.unshift(sheetRecord);
+    await kvCommand(['SET', 'nexora:sheets', JSON.stringify(existing.slice(0, 50))]);
+    return;
+  }
+  const db = readLocalDb();
+  db.sheets = db.sheets || [];
+  db.sheets.unshift(sheetRecord);
+  db.sheets = db.sheets.slice(0, 50);
+  writeLocalDb(db);
 }
 
 // -------------------------------------------------------
@@ -331,6 +391,8 @@ module.exports = {
   getStudent,
   upsertStudent,
   claimPassScan,
+  getUploadedSheets,
+  saveUploadedSheet,
   getVolunteers,
   isAuthorizedVolunteer,
   addVolunteer,

@@ -2434,3 +2434,47 @@ main {
   display: flex;
   gap: 0.5rem;
 }
+
+
+/* Active Google button & Uploaded Sheets History */
+.active-google-btn {
+  opacity: 1 !important;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.active-google-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(255, 255, 255, 0.2);
+}
+
+.sheet-history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.35rem;
+}
+.sheet-history-bar label {
+  font-family: var(--font-cyber);
+  font-size: 0.76rem;
+  color: var(--cyan);
+}
+.sheet-history-bar select {
+  flex: 1;
+  min-width: 240px;
+  background: rgba(6, 4, 11, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  padding: 0.55rem 0.8rem;
+  color: #fff;
+}
+.sheet-history-preview {
+  margin-top: 0.4rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  font-size: 0.82rem;
+  max-height: 180px;
+  overflow-y: auto;
+}

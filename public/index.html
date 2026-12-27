@@ -204,7 +204,7 @@
           <div class="admin-box">
             <h4>📊 Upload Paid Student Excel Sheet (.xlsx / .xls / .csv)</h4>
             <p class="small-muted">
-              Required columns: <strong>Student Name</strong>, <strong>Department</strong>, <strong>Fees Status</strong> (<code>PAID</code> / <code>UNPAID</code>), plus <strong>Roll No</strong> (or <strong>Email</strong>) &amp; <strong>Year</strong>.
+              <strong>Roll No</strong>, <strong>Email</strong> (<code>&lt;rollno&gt;@mnruniversity.edu.in</code>), and <strong>Year</strong> (numbers only: <code>1</code>, <code>2</code>, or <code>3</code>) must be in proper format. Duplicates are automatically skipped; Student Name, Department &amp; Fees Status are stored as in the sheet.
             </p>
             <div class="excel-upload-row">
               <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" />
@@ -212,6 +212,14 @@
               <a href="/api/admin/roster?template=1" class="btn-secondary small">⬇ Sample Excel (.xlsx)</a>
             </div>
             <div id="excelVerifyReport" class="excel-verify-report hidden"></div>
+
+            <div class="sheet-history-bar">
+              <label for="uploadedSheetsSelect">📂 Previously Uploaded Sheets:</label>
+              <select id="uploadedSheetsSelect">
+                <option value="">-- No sheets uploaded yet --</option>
+              </select>
+            </div>
+            <div id="sheetHistoryPreview" class="sheet-history-preview hidden"></div>
           </div>
 
           <!-- Pending Pass Re-Download Requests -->
@@ -243,14 +251,10 @@
             <h4>➕ Quick Add / Update Student (Cross-Verified)</h4>
             <div class="manual-grid">
               <input type="text" id="mRoll" placeholder="Roll No (e.g. 26rbaim0001)" required />
-              <input type="email" id="mEmail" placeholder="Email (optional cross-check)" />
+              <input type="email" id="mEmail" placeholder="26rbaim0001@mnruniversity.edu.in" required />
+              <input type="number" id="mYear" min="1" max="3" step="1" inputmode="numeric" placeholder="Year (1, 2, or 3)" required />
               <input type="text" id="mName" placeholder="Student Name" required />
               <input type="text" id="mDept" placeholder="Department (e.g. SOET-AIML)" value="SOET" required />
-              <select id="mYear">
-                <option value="1st Year">1st Year (₹800/-)</option>
-                <option value="2nd Year">2nd Year (₹1000/-)</option>
-                <option value="3rd Year">3rd Year (₹800/-)</option>
-              </select>
               <select id="mStatus">
                 <option value="PAID">PAID</option>
                 <option value="UNPAID">UNPAID</option>
@@ -508,49 +512,26 @@
       <div class="forge-layout">
         <!-- Left Column: Login Gate + Roll/Year Claim Form -->
         <div class="portal-left-stack">
-          <!-- Step 1: University Auth Box -->
+          <!-- Step 1: Google-Only University Auth Box -->
           <div class="forge-form" id="studentAuthBox">
-            <div class="portal-step-badge">STEP 1 • MNR UNIVERSITY EMAIL LOGIN</div>
+            <div class="portal-step-badge">STEP 1 • CONTINUE WITH GOOGLE</div>
 
             <div id="studentSignedOutView">
+              <p class="small-muted">
+                Click <strong>Continue with Google</strong> and pick your college Google account (<code>@mnruniversity.edu.in</code>). All emails signed into your browser will appear; only <code>@mnruniversity.edu.in</code> accounts are permitted.
+              </p>
               <div class="google-signin-wrap">
                 <div id="googleBtnContainer"></div>
                 <div id="googleFallbackNotice" class="google-fallback hidden">
-                  <button type="button" id="googleDisabledBtn" class="google-mock-btn" disabled>
-                    <span>G</span> Continue with Google (@mnruniversity.edu.in)
+                  <button type="button" id="googleDisabledBtn" class="google-mock-btn active-google-btn">
+                    <span>G</span> Continue with Google
                   </button>
-                  <small>Add <code>GOOGLE_CLIENT_ID</code> in Vercel Environment Variables to activate live Google Sign-In.</small>
+                  <small id="studentGoogleHelpText">Configure <code>GOOGLE_CLIENT_ID</code> in Vercel Environment Variables to enable the Google account chooser.</small>
                 </div>
               </div>
-
-              <div class="or-divider"><span>OR VERIFY UNIVERSITY EMAIL</span></div>
-
-              <form id="emailOtpForm" class="otp-form">
-                <label>
-                  <span>College University Email</span>
-                  <input
-                    type="email"
-                    id="mnrEmailInput"
-                    placeholder="e.g. 26rbaim0001@mnruniversity.edu.in"
-                    required
-                  />
-                </label>
-                <div class="email-examples">
-                  Examples: <code>26rbaim0001@mnruniversity.edu.in</code> (1st Yr), <code>25rbaim0007@mnruniversity.edu.in</code> (2nd Yr), <code>24rbaim0001@mnruniversity.edu.in</code> (3rd Yr)
-                </div>
-                <button type="submit" id="sendOtpBtn" class="btn-secondary full">
-                  ✉ Send Verification Code
-                </button>
-              </form>
-
-              <form id="verifyOtpForm" class="otp-form hidden">
-                <p id="otpNoticeText" class="otp-notice"></p>
-                <label>
-                  <span>Enter 6-Digit Code</span>
-                  <input type="text" id="otpCodeInput" maxlength="6" placeholder="123456" required />
-                </label>
-                <button type="submit" class="btn-primary full">🔓 Verify &amp; Sign In</button>
-              </form>
+              <div class="email-examples">
+                Examples: <code>26rbaim0001@mnruniversity.edu.in</code> (Year 1), <code>25rbaim0007@mnruniversity.edu.in</code> (Year 2), <code>24rbaim0001@mnruniversity.edu.in</code> (Year 3)
+              </div>
             </div>
 
             <div id="studentSignedInView" class="signed-in-card hidden">
@@ -563,22 +544,18 @@
             </div>
           </div>
 
-          <!-- Step 2: Roll No & Year Lookup -->
+          <!-- Step 2: ONLY Two Inputs — Roll Number & Numeric Year -->
           <form id="claimPassForm" class="forge-form">
-            <div class="portal-step-badge">STEP 2 • VERIFY DETAILS &amp; DOWNLOAD PASS</div>
+            <div class="portal-step-badge">STEP 2 • ENTER ROLL NO &amp; YEAR (NUMBER ONLY)</div>
 
             <label>
-              <span>Roll Number (Must match your MNR Email prefix)</span>
+              <span>Roll Number</span>
               <input type="text" id="claimRollNo" placeholder="e.g. 26rbaim0001" required />
             </label>
 
             <label>
-              <span>Academic Year &amp; Fee Tier</span>
-              <select id="claimYear">
-                <option value="1st Year">1st Year (Batch 2026–2030) — ₹800/-</option>
-                <option value="2nd Year">2nd Year — ₹1000/-</option>
-                <option value="3rd Year">3rd Year — ₹800/-</option>
-              </select>
+              <span>Year (Numbers Only: 1, 2, or 3)</span>
+              <input type="number" id="claimYear" min="1" max="3" step="1" inputmode="numeric" placeholder="Enter 1, 2, or 3" required />
             </label>
 
             <div class="single-use-warning-box">

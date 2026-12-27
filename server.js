@@ -23,7 +23,6 @@ const API_ROUTES = {
   '/api/admin/roster': './api/admin/roster.js',
   '/api/admin/volunteers': './api/admin/volunteers.js',
   '/api/auth/google': './api/auth/google.js',
-  '/api/auth/email': './api/auth/email.js',
   '/api/auth/volunteer': './api/auth/volunteer.js',
   '/api/auth/session': './api/auth/session.js',
   '/api/pass/issue': './api/pass/issue.js',

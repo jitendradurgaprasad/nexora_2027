@@ -1,4 +1,4 @@
-const { decryptQrPayload, normalizeRollNo } = require('../_lib/crypto');
+const { decryptQrPayload, normalizeRollNo, formatYearLabel } = require('../_lib/crypto');
 const { getSession, readJsonBody, sendJson } = require('../_lib/http');
 const { claimPassScan, isAuthorizedVolunteer } = require('../_lib/store');
 
@@ -58,7 +58,7 @@ module.exports = async function handler(req, res) {
     const minimalStudent = result.student
       ? {
           name: result.student.name,
-          year: result.student.year,
+          year: formatYearLabel(result.student.year),
           department: result.student.department,
           feesStatus: result.student.feesStatus,
           feeAmount: result.student.feeAmount,

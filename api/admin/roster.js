@@ -1,12 +1,19 @@
+const crypto = require('crypto');
 const XLSX = require('xlsx');
 const {
   normalizeRollNo,
   extractRollFromMnrEmail,
-  normalizeYear,
+  parseStrictNumericYear,
   feeForYear,
 } = require('../_lib/crypto');
 const { getSession, readJsonBody, sendJson } = require('../_lib/http');
-const { getAllStudents, saveStudentsMap, getStorageMode } = require('../_lib/store');
+const {
+  getAllStudents,
+  saveStudentsMap,
+  getUploadedSheets,
+  saveUploadedSheet,
+  getStorageMode,
+} = require('../_lib/store');
 
 function pickField(row, candidates) {
   const keys = Object.keys(row);
@@ -19,21 +26,26 @@ function pickField(row, candidates) {
   return '';
 }
 
-function inferYearFromRoll(roll) {
-  if (roll.startsWith('24')) return '3rd Year';
-  if (roll.startsWith('25')) return '2nd Year';
-  return '1st Year';
-}
-
-function strictParseFeesStatus(raw) {
-  const str = String(raw || '').trim().toUpperCase();
-  if (['PAID', 'YES', 'TRUE', '1', 'DONE', 'COMPLETED', 'SUCCESS'].includes(str)) return 'PAID';
-  if (['UNPAID', 'NO', 'FALSE', '0', 'PENDING', 'NOT PAID'].includes(str)) return 'UNPAID';
-  return null;
-}
-
 function isValidRollFormat(roll) {
   return /^[a-z0-9]{5,18}$/.test(roll);
+}
+
+function normalizeFees(raw) {
+  const up = String(raw || '').trim().toUpperCase();
+  if (['PAID', 'YES', 'TRUE', '1', 'DONE', 'COMPLETED', 'SUCCESS'].includes(up)) return 'PAID';
+  return String(raw || '').trim() || 'UNPAID';
+}
+
+function sortStudents(list) {
+  return list.sort((a, b) => {
+    const ya = Number(a.year) || 1;
+    const yb = Number(b.year) || 1;
+    if (ya !== yb) return ya - yb;
+    return String(a.rollNo).localeCompare(String(b.rollNo), undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    });
+  });
 }
 
 module.exports = async function handler(req, res) {
@@ -41,27 +53,27 @@ module.exports = async function handler(req, res) {
     const sampleRows = [
       {
         'Roll No': '26rbaim0001',
+        Email: '26rbaim0001@mnruniversity.edu.in',
         'Student Name': 'Aarav Sharma',
         Department: 'SOET - CSE (AIML)',
-        Year: '1st Year',
+        Year: 1,
         'Fees Status': 'PAID',
-        Email: '26rbaim0001@mnruniversity.edu.in',
       },
       {
         'Roll No': '25rbaim0007',
+        Email: '25rbaim0007@mnruniversity.edu.in',
         'Student Name': 'Priya Reddy',
         Department: 'SOET - CSE (AIML)',
-        Year: '2nd Year',
+        Year: 2,
         'Fees Status': 'PAID',
-        Email: '25rbaim0007@mnruniversity.edu.in',
       },
       {
         'Roll No': '24rbaim0001',
+        Email: '24rbaim0001@mnruniversity.edu.in',
         'Student Name': 'Rohan Verma',
         Department: 'SOET - CSE (AIML)',
-        Year: '3rd Year',
+        Year: 3,
         'Fees Status': 'UNPAID',
-        Email: '24rbaim0001@mnruniversity.edu.in',
       },
     ];
     const ws = XLSX.utils.json_to_sheet(sampleRows);
@@ -75,15 +87,15 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  // Strictly Admin-only (Volunteers CANNOT view roster or upload Excel)
+  // Strictly Admin-only
   const admin = getSession(req, 'nexora_admin');
   if (!admin || admin.role !== 'admin') {
     return sendJson(res, 401, { error: 'Admin authentication required.' });
   }
 
   if (req.method === 'GET') {
-    const map = await getAllStudents();
-    const list = Object.values(map).sort((a, b) => a.rollNo.localeCompare(b.rollNo));
+    const [map, sheets] = await Promise.all([getAllStudents(), getUploadedSheets()]);
+    const list = sortStudents(Object.values(map));
     const stats = {
       total: list.length,
       paid: list.filter((s) => s.feesStatus === 'PAID').length,
@@ -91,7 +103,7 @@ module.exports = async function handler(req, res) {
       scanned: list.filter((s) => s.scanned).length,
       pendingRedownloads: list.filter((s) => s.redownloadStatus === 'PENDING').length,
     };
-    return sendJson(res, 200, { students: list, stats, storageMode: getStorageMode() });
+    return sendJson(res, 200, { students: list, stats, sheets, storageMode: getStorageMode() });
   }
 
   if (req.method !== 'POST') {
@@ -124,46 +136,44 @@ module.exports = async function handler(req, res) {
 
     if (body.action === 'upsert') {
       const rawEmail = String(body.email || '').trim();
-      const emailCheck = rawEmail ? extractRollFromMnrEmail(rawEmail) : null;
-      if (rawEmail && (!emailCheck || !emailCheck.valid)) {
+      const emailCheck = extractRollFromMnrEmail(rawEmail);
+      if (!rawEmail || !emailCheck.valid) {
         return sendJson(res, 400, {
-          error: `Cross-verification failed: "${rawEmail}" is not a valid @mnruniversity.edu.in email.`,
+          error: `Proper university email required (e.g. 26rbaim0001@mnruniversity.edu.in).`,
         });
       }
 
-      const roll = normalizeRollNo(body.rollNo || emailCheck?.rollNo);
+      const roll = normalizeRollNo(body.rollNo);
       if (!isValidRollFormat(roll)) {
         return sendJson(res, 400, {
-          error: `Cross-verification failed: Roll No "${body.rollNo || ''}" must be 5–18 alphanumeric characters without spaces.`,
+          error: `Roll No "${body.rollNo || ''}" must be 5–18 alphanumeric characters without spaces.`,
         });
       }
-      if (emailCheck && emailCheck.rollNo !== roll) {
+      if (emailCheck.rollNo !== roll) {
         return sendJson(res, 400, {
-          error: `Cross-verification failed: Email prefix "${emailCheck.rollNo}" does not match Roll No "${roll}".`,
+          error: `Cross-verification failed: Email prefix "${emailCheck.rollNo}" must match Roll No "${roll}".`,
         });
       }
 
-      const name = String(body.name || '').trim();
-      const department = String(body.department || 'SOET').trim();
-      const year = normalizeYear(body.year || inferYearFromRoll(roll));
-      const feesStatus = strictParseFeesStatus(body.feesStatus);
-      if (!name || name.length < 2) {
-        return sendJson(res, 400, { error: 'Student Name is required (at least 2 characters).' });
+      const yearNum = parseStrictNumericYear(body.year);
+      if (!yearNum) {
+        return sendJson(res, 400, { error: 'Year must be a number only (1, 2, or 3).' });
       }
-      if (!feesStatus) {
-        return sendJson(res, 400, { error: 'Fees Status must be PAID or UNPAID.' });
-      }
+
+      const name = String(body.name || '').trim() || roll.toUpperCase();
+      const department = String(body.department || '').trim() || 'SOET';
+      const feesStatus = normalizeFees(body.feesStatus);
 
       const prev = map[roll] || {};
       map[roll] = {
         ...prev,
         rollNo: roll,
-        email: `${roll}@mnruniversity.edu.in`,
+        email: emailCheck.email,
         name,
         department,
-        year,
+        year: yearNum,
         feesStatus,
-        feeAmount: feeForYear(year),
+        feeAmount: feeForYear(yearNum),
         passId: prev.passId || null,
         passDownloaded: Boolean(prev.passDownloaded),
         passDownloadedAt: prev.passDownloadedAt || null,
@@ -178,11 +188,12 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, { ok: true, student: map[roll] });
     }
 
-    // Excel / CSV base64 upload with strict cross-verification
+    // Excel / CSV upload with strict Roll No, Numeric Year, Email validation & deduplication
     if (!body.fileBase64) {
       return sendJson(res, 400, { error: 'Excel fileBase64 is required.' });
     }
 
+    const fileName = String(body.fileName || 'uploaded-roster.xlsx').trim();
     const buffer = Buffer.from(body.fileBase64, 'base64');
     const workbook = XLSX.read(buffer, { type: 'buffer' });
     const firstSheet = workbook.SheetNames[0];
@@ -196,73 +207,69 @@ module.exports = async function handler(req, res) {
 
     const errors = [];
     const seenRolls = new Set();
+    const seenEmails = new Set();
+    const validSheetRows = [];
     let imported = 0;
+    let duplicatesSkipped = 0;
 
     rows.forEach((row, idx) => {
-      const rowNum = idx + 2; // 1-based header + row
+      const rowNum = idx + 2;
       const rawEmail = pickField(row, ['email', 'universityemail', 'collegeemail', 'mail', 'mnremail']);
       const rawRoll = pickField(row, ['rollno', 'rollnumber', 'roll', 'regno', 'hallticket', 'id']);
-      const name = pickField(row, ['studentname', 'name', 'fullname', 'student']);
-      const department = pickField(row, ['department', 'dept', 'branch', 'course']);
       const rawYear = pickField(row, ['year', 'academicyear', 'batchyear', 'yr']);
+      const name = pickField(row, ['studentname', 'name', 'fullname', 'student']) || rawRoll || 'Student';
+      const department = pickField(row, ['department', 'dept', 'branch', 'course']) || 'SOET';
       const rawFees = pickField(row, ['feesstatus', 'feestatus', 'paymentstatus', 'status', 'paid', 'fees']);
 
-      let emailCheck = null;
-      if (rawEmail) {
-        emailCheck = extractRollFromMnrEmail(rawEmail);
-        if (!emailCheck.valid) {
-          errors.push(`Row ${rowNum}: Invalid university email "${rawEmail}" (must end with @mnruniversity.edu.in).`);
-          return;
-        }
-      }
-
-      const roll = normalizeRollNo(rawRoll || emailCheck?.rollNo);
+      // 1. Strict Roll No
+      const roll = normalizeRollNo(rawRoll);
       if (!roll || !isValidRollFormat(roll)) {
         errors.push(`Row ${rowNum}: Invalid or missing Roll No "${rawRoll}".`);
         return;
       }
 
-      if (emailCheck && rawRoll && emailCheck.rollNo !== normalizeRollNo(rawRoll)) {
+      // 2. Strict Email (@mnruniversity.edu.in & prefix === Roll No)
+      const emailCheck = extractRollFromMnrEmail(rawEmail);
+      if (!rawEmail || !emailCheck.valid) {
+        errors.push(`Row ${rowNum}: Invalid email "${rawEmail}" (must be <rollno>@mnruniversity.edu.in).`);
+        return;
+      }
+      if (emailCheck.rollNo !== roll) {
         errors.push(
-          `Row ${rowNum}: Cross-verification mismatch — Roll No "${rawRoll}" does not match Email prefix "${emailCheck.rollNo}".`
+          `Row ${rowNum}: Cross-verification mismatch — Roll No "${roll}" does not match Email prefix "${emailCheck.rollNo}".`
         );
         return;
       }
 
-      if (seenRolls.has(roll)) {
-        errors.push(`Row ${rowNum}: Duplicate Roll No "${roll}" found in Excel sheet.`);
+      // 3. Strict Numeric Year (1, 2, or 3 only — no letters)
+      const yearNum = parseStrictNumericYear(rawYear);
+      if (!yearNum) {
+        errors.push(`Row ${rowNum}: Year "${rawYear}" must be a number only (1, 2, or 3).`);
+        return;
+      }
+
+      // 4. Duplicate check within sheet & against existing DB
+      if (seenRolls.has(roll) || seenEmails.has(emailCheck.email)) {
+        duplicatesSkipped += 1;
+        errors.push(`Row ${rowNum}: Duplicate skipped in sheet (${roll}).`);
         return;
       }
       seenRolls.add(roll);
+      seenEmails.add(emailCheck.email);
 
-      if (!name || name.length < 2) {
-        errors.push(`Row ${rowNum}: Missing Student Name for "${roll}".`);
-        return;
-      }
-
-      if (!department) {
-        errors.push(`Row ${rowNum}: Missing Department for "${roll}".`);
-        return;
-      }
-
-      const feesStatus = strictParseFeesStatus(rawFees);
-      if (!feesStatus) {
-        errors.push(`Row ${rowNum}: Invalid Fees Status "${rawFees}" for "${roll}" (expected PAID or UNPAID).`);
-        return;
-      }
-
-      const year = rawYear ? normalizeYear(rawYear) : inferYearFromRoll(roll);
+      const feesStatus = normalizeFees(rawFees);
       const prev = map[roll] || {};
 
-      map[roll] = {
+      // Deduplicate against already stored students (update existing record instead of creating duplicates)
+      const record = {
         ...prev,
         rollNo: roll,
-        email: `${roll}@mnruniversity.edu.in`,
+        email: emailCheck.email,
         name,
         department,
-        year,
+        year: yearNum,
         feesStatus,
-        feeAmount: feeForYear(year),
+        feeAmount: feeForYear(yearNum),
         passId: prev.passId || null,
         passDownloaded: Boolean(prev.passDownloaded),
         passDownloadedAt: prev.passDownloadedAt || null,
@@ -273,6 +280,16 @@ module.exports = async function handler(req, res) {
         scannedBy: prev.scannedBy || null,
         updatedAt: new Date().toISOString(),
       };
+
+      map[roll] = record;
+      validSheetRows.push({
+        rollNo: record.rollNo,
+        email: record.email,
+        name: record.name,
+        department: record.department,
+        year: record.year,
+        feesStatus: record.feesStatus,
+      });
       imported += 1;
     });
 
@@ -280,14 +297,29 @@ module.exports = async function handler(req, res) {
       await saveStudentsMap(map);
     }
 
-    const list = Object.values(map).sort((a, b) => a.rollNo.localeCompare(b.rollNo));
+    const sheetRecord = {
+      sheetId: `SH-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+      fileName,
+      uploadedBy: admin.username || 'admin',
+      uploadedAt: new Date().toISOString(),
+      totalRows: rows.length,
+      importedCount: imported,
+      duplicatesSkipped,
+      errorCount: errors.length,
+      rows: validSheetRows,
+    };
+    await saveUploadedSheet(sheetRecord);
+
+    const list = sortStudents(Object.values(map));
     return sendJson(res, 200, {
       ok: true,
       imported,
+      duplicatesSkipped,
       errorCount: errors.length,
       errors,
       total: list.length,
       paid: list.filter((s) => s.feesStatus === 'PAID').length,
+      sheet: sheetRecord,
       storageMode: getStorageMode(),
     });
   } catch (err) {

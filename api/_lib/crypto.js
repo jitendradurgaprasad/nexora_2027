@@ -94,26 +94,23 @@ function extractRollFromMnrEmail(email) {
   return { valid: true, email: clean, rollNo: match[1] };
 }
 
-function normalizeYear(raw) {
-  const str = String(raw || '').trim().toLowerCase();
-  if (str.includes('1') || str.includes('first')) return '1st Year';
-  if (str.includes('2') || str.includes('second')) return '2nd Year';
-  if (str.includes('3') || str.includes('third')) return '3rd Year';
+// Strictly numbers only: 1, 2, or 3 (no letters allowed)
+function parseStrictNumericYear(raw) {
+  const str = String(raw ?? '').trim();
+  if (!/^[123]$/.test(str)) return null;
+  return Number(str);
+}
+
+function formatYearLabel(yearNum) {
+  if (Number(yearNum) === 2) return '2nd Year';
+  if (Number(yearNum) === 3) return '3rd Year';
   return '1st Year';
 }
 
-function feeForYear(year) {
-  const y = normalizeYear(year);
-  if (y === '2nd Year') return 1000;
+function feeForYear(yearNum) {
+  const n = Number(yearNum);
+  if (n === 2) return 1000;
   return 800;
-}
-
-function normalizeFeesStatus(raw) {
-  const str = String(raw || '').trim().toUpperCase();
-  if (['PAID', 'YES', 'TRUE', '1', 'DONE', 'COMPLETED', 'SUCCESS'].includes(str)) {
-    return 'PAID';
-  }
-  return 'UNPAID';
 }
 
 module.exports = {
@@ -123,7 +120,7 @@ module.exports = {
   verifyToken,
   normalizeRollNo,
   extractRollFromMnrEmail,
-  normalizeYear,
+  parseStrictNumericYear,
+  formatYearLabel,
   feeForYear,
-  normalizeFeesStatus,
 };

@@ -3,7 +3,8 @@ const QRCode = require('qrcode');
 const {
   encryptQrPayload,
   normalizeRollNo,
-  normalizeYear,
+  parseStrictNumericYear,
+  formatYearLabel,
   feeForYear,
 } = require('../_lib/crypto');
 const { getSession, readJsonBody, sendJson } = require('../_lib/http');
@@ -17,41 +18,44 @@ module.exports = async function handler(req, res) {
   const session = getSession(req, 'nexora_student');
   if (!session || session.role !== 'student') {
     return sendJson(res, 401, {
-      error: 'Please log in with your @mnruniversity.edu.in email or Continue with Google first.',
+      error: 'Please click Continue with Google using your @mnruniversity.edu.in account first.',
     });
   }
 
   try {
     const body = await readJsonBody(req);
     const requestedRoll = normalizeRollNo(body.rollNo);
-    const requestedYear = normalizeYear(body.year);
+    const requestedYear = parseStrictNumericYear(body.year);
 
     if (!requestedRoll) {
-      return sendJson(res, 400, { error: 'Please enter your Roll No.' });
+      return sendJson(res, 400, { error: 'Please enter your Roll Number.' });
+    }
+    if (!requestedYear) {
+      return sendJson(res, 400, { error: 'Year must be a number only (1, 2, or 3).' });
     }
 
     if (requestedRoll !== normalizeRollNo(session.rollNo)) {
       return sendJson(res, 403, {
-        error: `Roll No mismatch! You signed in as ${session.email} (Roll No: ${session.rollNo}). You can only download your own pass.`,
+        error: `Roll No mismatch! You signed in as ${session.email} (Roll No: ${session.rollNo}).`,
       });
     }
 
     const record = await getStudent(requestedRoll);
     if (!record) {
       return sendJson(res, 404, {
-        error: `Roll No "${requestedRoll}" was not found in the CR/Admin Excel roster yet. Contact your respected CR's.`,
+        error: `Roll No "${requestedRoll}" was not found in the Admin Excel roster yet. Contact your respected CR's.`,
       });
     }
 
     if (record.feesStatus !== 'PAID') {
       return sendJson(res, 403, {
-        error: `Fees status for ${record.name} (${record.rollNo}) is currently ${record.feesStatus}. Only students who paid their fees to their respected CR's can download an entry pass.`,
+        error: `Fees status for ${record.name} (${record.rollNo}) is "${record.feesStatus}". Only paid students can download an entry pass.`,
       });
     }
 
-    if (normalizeYear(record.year) !== requestedYear) {
+    if (Number(record.year) !== requestedYear) {
       return sendJson(res, 400, {
-        error: `Year mismatch: Admin roster lists ${record.rollNo} under ${record.year}, not ${requestedYear}.`,
+        error: `Year mismatch: Admin roster lists ${record.rollNo} under Year ${record.year}, not Year ${requestedYear}.`,
       });
     }
 
@@ -62,7 +66,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Single-download lock: block 2nd download unless Admin explicitly approved re-download
     const redownloadStatus = record.redownloadStatus || 'NONE';
     if (record.passDownloaded && redownloadStatus !== 'APPROVED') {
       const code =
@@ -91,7 +94,6 @@ module.exports = async function handler(req, res) {
       record.passId = `NX27-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
     }
 
-    // Consume single-download allowance (and consume APPROVED re-download if applicable)
     record.passDownloaded = true;
     record.passDownloadedAt = new Date().toISOString();
     record.redownloadStatus = 'NONE';
@@ -99,6 +101,7 @@ module.exports = async function handler(req, res) {
     await upsertStudent(record);
 
     const feeAmount = feeForYear(record.year);
+    const yearLabel = formatYearLabel(record.year);
     const encryptedPayload = encryptQrPayload({
       v: 1,
       pid: record.passId,
@@ -125,6 +128,7 @@ module.exports = async function handler(req, res) {
         name: record.name,
         department: record.department,
         year: record.year,
+        yearLabel,
         feesStatus: record.feesStatus,
         feeAmount,
         scanned: Boolean(record.scanned),

@@ -6,20 +6,14 @@
   const volScannerBox = document.getElementById('volScannerBox');
   const volSignedEmail = document.getElementById('volSignedEmail');
   const volLogoutBtn = document.getElementById('volLogoutBtn');
-  const volEmailForm = document.getElementById('volEmailForm');
-  const volOtpForm = document.getElementById('volOtpForm');
-  const volOtpNotice = document.getElementById('volOtpNotice');
   const toastContainer = document.getElementById('toastContainer');
-
-  let challengeToken = '';
-  let challengeEmail = '';
 
   function showToast(msg) {
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = msg;
     toastContainer.appendChild(el);
-    setTimeout(() => el.remove(), 3400);
+    setTimeout(() => el.remove(), 3600);
   }
 
   async function apiJson(url, options = {}) {
@@ -46,47 +40,6 @@
     if (active) volSignedEmail.textContent = vol.email;
   }
 
-  volEmailForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const email = document.getElementById('volEmailInput').value.trim();
-      const res = await apiJson('/api/auth/volunteer', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'request-otp', email }),
-      });
-      challengeToken = res.challengeToken;
-      challengeEmail = email;
-      volOtpNotice.textContent = res.message;
-      volOtpForm.classList.remove('hidden');
-      if (res.demoOtp) document.getElementById('volOtpInput').value = res.demoOtp;
-      showToast('✉ Verification code ready');
-    } catch (err) {
-      sfx.playDenied();
-      showToast(`❌ ${err.message}`);
-    }
-  });
-
-  volOtpForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const res = await apiJson('/api/auth/volunteer', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'verify-otp',
-          email: challengeEmail,
-          otp: document.getElementById('volOtpInput').value.trim(),
-          challengeToken,
-        }),
-      });
-      applyVolunteerSession(res.volunteer);
-      volOtpForm.classList.add('hidden');
-      showToast('✅ Gate Volunteer scanner unlocked!');
-    } catch (err) {
-      sfx.playDenied();
-      showToast(`❌ ${err.message}`);
-    }
-  });
-
   volLogoutBtn.addEventListener('click', async () => {
     await apiJson('/api/auth/volunteer', { method: 'DELETE' }).catch(() => {});
     stopCamera();
@@ -94,7 +47,7 @@
     showToast('Signed out of Volunteer Scanner.');
   });
 
-  // QR Scanning Logic (Camera + Image + Manual Token)
+  // QR Scanning Logic
   const qrVideo = document.getElementById('qrVideo');
   const cameraPlaceholder = document.getElementById('cameraPlaceholder');
   const startCamScanBtn = document.getElementById('startCamScanBtn');
@@ -232,20 +185,24 @@
   });
 
   async function init() {
+    const fallbackWrap = document.getElementById('volGoogleFallback');
+    const triggerBtn = document.getElementById('volGoogleTriggerBtn');
+    const helpText = document.getElementById('volGoogleHelpText');
+
     try {
       const [cfg, sess] = await Promise.all([apiJson('/api/config'), apiJson('/api/auth/session')]);
       applyVolunteerSession(sess.volunteer);
+
       if (cfg.googleClientId) {
-        const timer = setInterval(() => {
-          if (!window.google?.accounts?.id) return;
-          clearInterval(timer);
+        const initGoogle = () => {
+          if (!window.google?.accounts?.id) return false;
           window.google.accounts.id.initialize({
             client_id: cfg.googleClientId,
             callback: async (resp) => {
               try {
                 const res = await apiJson('/api/auth/volunteer', {
                   method: 'POST',
-                  body: JSON.stringify({ action: 'google', credential: resp.credential }),
+                  body: JSON.stringify({ credential: resp.credential }),
                 });
                 applyVolunteerSession(res.volunteer);
                 showToast('✅ Volunteer verified via Google!');
@@ -261,12 +218,23 @@
             text: 'continue_with',
             width: 340,
           });
-        }, 300);
+          return true;
+        };
+        if (!initGoogle()) {
+          const timer = setInterval(() => {
+            if (initGoogle()) clearInterval(timer);
+          }, 300);
+          setTimeout(() => clearInterval(timer), 6000);
+        }
       } else {
-        document.getElementById('volGoogleFallback').classList.remove('hidden');
+        fallbackWrap.classList.remove('hidden');
+        helpText.textContent = 'Google OAuth requires GOOGLE_CLIENT_ID in Vercel Environment Variables.';
+        triggerBtn.addEventListener('click', () => {
+          showToast('Configure GOOGLE_CLIENT_ID in Vercel Environment Variables to activate Google Sign-In.');
+        });
       }
     } catch {
-      document.getElementById('volGoogleFallback').classList.remove('hidden');
+      fallbackWrap.classList.remove('hidden');
     }
   }
   init();

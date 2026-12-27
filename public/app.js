@@ -356,6 +356,7 @@
 
   let isAdminAuthenticated = false;
   let cachedRoster = [];
+  let cachedSheets = [];
 
   function openAdminModal() { adminModal.classList.add('open'); }
   function closeAdminModalFn() { adminModal.classList.remove('open'); }
@@ -386,7 +387,14 @@
       rosterTableBody.innerHTML = '<tr><td colspan="8" class="empty-cell">No matching students found.</td></tr>';
       return;
     }
-    rosterTableBody.innerHTML = filtered
+    const sorted = filtered.slice().sort((a, b) => {
+      const ya = Number(a.year) || 1;
+      const yb = Number(b.year) || 1;
+      if (ya !== yb) return ya - yb;
+      return String(a.rollNo).localeCompare(String(b.rollNo), undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    rosterTableBody.innerHTML = sorted
       .map((s) => {
         let dlBadge = 'NOT DOWNLOADED';
         if (s.passDownloaded) {
@@ -399,7 +407,7 @@
           <td><code>${s.rollNo}</code></td>
           <td>${s.name}</td>
           <td>${s.department}</td>
-          <td>${s.year} (₹${s.feeAmount}/-)</td>
+          <td>Year ${s.year} (₹${s.feeAmount}/-)</td>
           <td><span class="${s.feesStatus === 'PAID' ? 'badge-paid' : 'badge-unpaid'}">${s.feesStatus}</span></td>
           <td>${dlBadge}</td>
           <td>${s.scanned ? '<span class="badge-scanned">SCANNED</span>' : 'NOT SCANNED'}</td>
@@ -522,6 +530,41 @@
     });
   }
 
+  const uploadedSheetsSelect = document.getElementById('uploadedSheetsSelect');
+  const sheetHistoryPreview = document.getElementById('sheetHistoryPreview');
+
+  function renderSheetsHistory(sheets) {
+    cachedSheets = sheets || [];
+    if (!cachedSheets.length) {
+      uploadedSheetsSelect.innerHTML = '<option value="">-- No sheets uploaded yet --</option>';
+      sheetHistoryPreview.classList.add('hidden');
+      return;
+    }
+    uploadedSheetsSelect.innerHTML = [
+      '<option value="">-- Select a previously uploaded Excel sheet --</option>',
+      ...cachedSheets.map(
+        (sh) => `<option value="${sh.sheetId}">${sh.fileName} (${new Date(sh.uploadedAt).toLocaleString()} • ${sh.importedCount} imported)</option>`
+      ),
+    ].join('');
+  }
+
+  uploadedSheetsSelect.addEventListener('change', () => {
+    const id = uploadedSheetsSelect.value;
+    const sh = cachedSheets.find((s) => s.sheetId === id);
+    if (!sh) {
+      sheetHistoryPreview.classList.add('hidden');
+      return;
+    }
+    sheetHistoryPreview.classList.remove('hidden');
+    const previewRows = (sh.rows || [])
+      .map((r) => `<li><code>${r.rollNo}</code> — ${r.name} (Year ${r.year}, ${r.department}, <b>${r.feesStatus}</b>)</li>`)
+      .join('');
+    sheetHistoryPreview.innerHTML = `
+      <div><strong>${sh.fileName}</strong> • Imported: <b>${sh.importedCount}</b> • Duplicates skipped: <b>${sh.duplicatesSkipped || 0}</b> • Errors: <b>${sh.errorCount}</b></div>
+      <ul style="margin-top:0.45rem;padding-left:1.2rem;">${previewRows || '<li>No valid rows recorded in this sheet.</li>'}</ul>
+    `;
+  });
+
   async function loadRoster() {
     if (!isAdminAuthenticated) return;
     try {
@@ -535,6 +578,7 @@
       document.getElementById('storageModeBadge').textContent = `DB: ${data.storageMode}`;
       renderRosterTable();
       renderRedownloadRequests(cachedRoster);
+      renderSheetsHistory(data.sheets || []);
       await loadVolunteers();
     } catch (err) {
       showToast(`❌ ${err.message}`);
@@ -581,17 +625,17 @@
         const base64 = String(reader.result).split(',')[1];
         const res = await apiJson('/api/admin/roster', {
           method: 'POST',
-          body: JSON.stringify({ fileBase64: base64 }),
+          body: JSON.stringify({ fileBase64: base64, fileName: file.name }),
         });
         excelVerifyReport.classList.remove('hidden', 'has-errors');
         if (res.errorCount > 0) {
           excelVerifyReport.classList.add('has-errors');
           excelVerifyReport.innerHTML = `
-            <strong>Cross-Verification Report:</strong> Imported <b>${res.imported}</b> verified rows; flagged <b>${res.errorCount}</b> row(s) with errors:
+            <strong>Cross-Verification Report:</strong> Imported <b>${res.imported}</b> verified rows (${res.duplicatesSkipped || 0} duplicates skipped); flagged <b>${res.errorCount}</b> row(s):
             <ul>${res.errors.map((errMsg) => `<li>${errMsg}</li>`).join('')}</ul>
           `;
         } else {
-          excelVerifyReport.innerHTML = `✅ <strong>Cross-Verification Passed:</strong> Imported <b>${res.imported}</b> verified students (${res.paid} PAID) with matching Roll Numbers &amp; Emails.`;
+          excelVerifyReport.innerHTML = `✅ <strong>Cross-Verification Passed:</strong> Imported <b>${res.imported}</b> verified students (${res.paid} PAID). Saved to sheet history.`;
         }
         showToast(`📊 Verified & imported ${res.imported} students (${res.errorCount || 0} errors)`);
         await loadRoster();
@@ -627,9 +671,9 @@
           action: 'upsert',
           rollNo: document.getElementById('mRoll').value,
           email: document.getElementById('mEmail').value,
+          year: document.getElementById('mYear').value,
           name: document.getElementById('mName').value,
           department: document.getElementById('mDept').value,
-          year: document.getElementById('mYear').value,
           feesStatus: document.getElementById('mStatus').value,
         }),
       });
@@ -644,7 +688,7 @@
   });
 
   // -------------------------------------------------------
-  // 8. STUDENT UNIVERSITY LOGIN (GOOGLE + EMAIL OTP) & PASS CLAIM
+  // 8. STUDENT GOOGLE LOGIN & PASS CLAIM (ROLL NO + NUMERIC YEAR)
   // -------------------------------------------------------
   const studentSignedOutView = document.getElementById('studentSignedOutView');
   const studentSignedInView = document.getElementById('studentSignedInView');
@@ -652,12 +696,6 @@
   const signedInRoll = document.getElementById('signedInRoll');
   const claimRollNo = document.getElementById('claimRollNo');
   const claimYear = document.getElementById('claimYear');
-
-  const emailOtpForm = document.getElementById('emailOtpForm');
-  const verifyOtpForm = document.getElementById('verifyOtpForm');
-  const otpNoticeText = document.getElementById('otpNoticeText');
-  let activeChallengeToken = '';
-  let activeChallengeEmail = '';
 
   const cardYearPill = document.getElementById('cardYearPill');
   const cardName = document.getElementById('cardName');
@@ -677,6 +715,11 @@
 
   let issuedPass = null;
 
+  // Enforce digits 1, 2, 3 only on Year input
+  claimYear.addEventListener('input', () => {
+    claimYear.value = claimYear.value.replace(/[^123]/g, '').slice(0, 1);
+  });
+
   function applyStudentSession(student) {
     if (student) {
       studentSignedOutView.classList.add('hidden');
@@ -684,71 +727,28 @@
       signedInEmail.textContent = student.email;
       signedInRoll.textContent = student.rollNo;
       claimRollNo.value = student.rollNo;
-      if (student.rollNo.startsWith('24')) claimYear.value = '3rd Year';
-      else if (student.rollNo.startsWith('25')) claimYear.value = '2nd Year';
-      else claimYear.value = '1st Year';
+      if (student.rollNo.startsWith('24')) claimYear.value = '3';
+      else if (student.rollNo.startsWith('25')) claimYear.value = '2';
+      else claimYear.value = '1';
     } else {
       studentSignedOutView.classList.remove('hidden');
       studentSignedInView.classList.add('hidden');
     }
   }
 
-  // Tier Card Click -> Scroll to Pass Portal & Preselect Year
   document.querySelectorAll('.tier-card').forEach((card) => {
     card.querySelector('.tier-select-btn').addEventListener('click', () => {
       sfx.unlock();
       sfx.playSparkle();
       document.querySelectorAll('.tier-card').forEach((c) => c.classList.remove('selected'));
       card.classList.add('selected');
-      claimYear.value = card.dataset.year;
+      const yrNum = card.dataset.year.startsWith('2') ? '2' : card.dataset.year.startsWith('3') ? '3' : '1';
+      claimYear.value = yrNum;
       cardYearPill.textContent = card.dataset.year.toUpperCase();
       cardFee.textContent = `₹${card.dataset.fee}/-`;
       document.getElementById('passPortal').scrollIntoView({ behavior: 'smooth' });
-      showToast(`🎟️ Selected ${card.dataset.year} Tier (₹${card.dataset.fee}/-)`);
+      showToast(`🎟️ Selected Year ${yrNum} Tier (₹${card.dataset.fee}/-)`);
     });
-  });
-
-  emailOtpForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const email = document.getElementById('mnrEmailInput').value.trim();
-      const res = await apiJson('/api/auth/email', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'request-otp', email }),
-      });
-      activeChallengeToken = res.challengeToken;
-      activeChallengeEmail = email;
-      otpNoticeText.textContent = res.message;
-      verifyOtpForm.classList.remove('hidden');
-      if (res.demoOtp) {
-        document.getElementById('otpCodeInput').value = res.demoOtp;
-      }
-      showToast('✉ Verification code generated!');
-    } catch (err) {
-      sfx.playDenied();
-      showToast(`❌ ${err.message}`);
-    }
-  });
-
-  verifyOtpForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const res = await apiJson('/api/auth/email', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'verify-otp',
-          email: activeChallengeEmail,
-          otp: document.getElementById('otpCodeInput').value.trim(),
-          challengeToken: activeChallengeToken,
-        }),
-      });
-      applyStudentSession(res.student);
-      verifyOtpForm.classList.add('hidden');
-      showToast(`✅ Signed in as ${res.student.email}`);
-    } catch (err) {
-      sfx.playDenied();
-      showToast(`❌ ${err.message}`);
-    }
   });
 
   document.getElementById('studentLogoutBtn').addEventListener('click', async () => {
@@ -763,7 +763,7 @@
 
   function renderIssuedPass(pass) {
     issuedPass = pass;
-    cardYearPill.textContent = pass.year.toUpperCase();
+    cardYearPill.textContent = (pass.yearLabel || `YEAR ${pass.year}`).toUpperCase();
     cardName.textContent = pass.name.toUpperCase();
     cardRollNo.textContent = pass.rollNo.toUpperCase();
     cardBranch.textContent = pass.department.toUpperCase();
@@ -891,7 +891,7 @@
     ctx.fillText('PASS FEE PRINTED', 480, 400);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(issuedPass.year.toUpperCase(), 50, 434);
+    ctx.fillText((issuedPass.yearLabel || `Year ${issuedPass.year}`).toUpperCase(), 50, 434);
     ctx.fillStyle = '#6ee7b7';
     ctx.fillText(issuedPass.feesStatus, 260, 434);
     ctx.fillStyle = '#ffb800';
@@ -1280,7 +1280,6 @@
           if (!window.google?.accounts?.id) return false;
           window.google.accounts.id.initialize({
             client_id: cfg.googleClientId,
-            hd: 'mnruniversity.edu.in',
             callback: async (resp) => {
               try {
                 const res = await apiJson('/api/auth/google', {
@@ -1311,6 +1310,9 @@
         }
       } else {
         document.getElementById('googleFallbackNotice').classList.remove('hidden');
+        document.getElementById('googleDisabledBtn').addEventListener('click', () => {
+          showToast('Configure GOOGLE_CLIENT_ID in Vercel Environment Variables to enable the Google account chooser.');
+        });
       }
     } catch {
       // Static fallback if opened without server
