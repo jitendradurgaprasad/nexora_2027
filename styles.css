@@ -1689,3 +1689,600 @@ main {
     text-align: center;
   }
 }
+
+
+/* =========================================================
+   ADMIN MODAL, STUDENT LOGIN GATE, QR PASS & GATE SCANNER
+========================================================= */
+.hidden { display: none !important; }
+
+.hud-btn.admin-pill {
+  background: rgba(34, 211, 238, 0.14);
+  border-color: rgba(34, 211, 238, 0.5);
+  color: var(--cyan);
+}
+.hud-btn.admin-pill.logged-in {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  background: rgba(4, 3, 8, 0.84);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.2rem;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.modal-card {
+  width: min(980px, 96vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #100a19;
+  border: 1px solid var(--gold);
+  border-radius: 22px;
+  padding: 1.6rem;
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.85);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding-bottom: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.modal-kicker {
+  font-family: var(--font-cyber);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  color: var(--cyan);
+}
+
+.modal-header h3 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+}
+
+.modal-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.admin-login-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-note,
+.small-muted {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.admin-login-form label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.admin-login-form label span {
+  font-family: var(--font-cyber);
+  font-size: 0.76rem;
+  color: var(--gold);
+}
+
+.admin-login-form input,
+.manual-grid input,
+.manual-grid select,
+.roster-search-row input,
+.scanner-manual-panel textarea {
+  background: rgba(6, 4, 11, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+}
+
+.dev-hint {
+  font-size: 0.8rem;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px dashed rgba(251, 191, 36, 0.45);
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+}
+
+.admin-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.admin-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.stat-chip {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-cyber);
+  font-size: 0.76rem;
+}
+.stat-chip.paid { border: 1px solid #10b981; color: #6ee7b7; }
+.stat-chip.unpaid { border: 1px solid #f43f5e; color: #fda4af; }
+.stat-chip.scanned { border: 1px solid var(--cyan); color: var(--cyan); }
+
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.storage-pill {
+  font-family: var(--font-cyber);
+  font-size: 0.72rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(255, 184, 0, 0.14);
+  color: var(--gold);
+}
+
+.admin-panels {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.admin-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-box h4 {
+  font-family: var(--font-cyber);
+  font-size: 0.86rem;
+  color: var(--gold);
+}
+
+.excel-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.manual-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.roster-table-wrap {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 1rem;
+}
+
+.roster-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  max-height: 280px;
+}
+
+.roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.roster-table th,
+.roster-table td {
+  padding: 0.6rem 0.7rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.roster-table th {
+  font-family: var(--font-cyber);
+  font-size: 0.72rem;
+  color: var(--gold);
+}
+
+.badge-paid,
+.badge-unpaid,
+.badge-scanned {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-family: var(--font-cyber);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.badge-paid { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+.badge-unpaid { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+.badge-scanned { background: rgba(34, 211, 238, 0.2); color: var(--cyan); }
+
+.empty-cell {
+  text-align: center !important;
+  color: var(--text-muted);
+  padding: 1.5rem !important;
+}
+
+/* Student Login Portal */
+.portal-left-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.portal-step-badge {
+  display: inline-block;
+  width: fit-content;
+  font-family: var(--font-cyber);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(34, 211, 238, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  color: var(--cyan);
+}
+
+.google-signin-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.google-fallback {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.google-fallback small {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.google-mock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: #fff;
+  color: #1f2937;
+  font-weight: 700;
+  font-size: 0.92rem;
+  opacity: 0.65;
+}
+
+.google-mock-btn span {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #4285f4;
+  color: #fff;
+  font-weight: 900;
+}
+
+.or-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text-muted);
+  font-family: var(--font-cyber);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+}
+.or-divider::before,
+.or-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.otp-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.email-examples {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.otp-notice {
+  font-size: 0.85rem;
+  color: var(--gold);
+  background: rgba(255, 184, 0, 0.12);
+  border: 1px solid rgba(255, 184, 0, 0.4);
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+}
+
+.signed-in-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+}
+
+.verified-pill {
+  font-family: var(--font-cyber);
+  font-size: 0.68rem;
+  color: #6ee7b7;
+  letter-spacing: 0.1em;
+}
+
+.signed-email {
+  font-weight: 700;
+  font-size: 0.96rem;
+  margin: 0.2rem 0;
+}
+
+.signed-roll {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.single-use-warning-box {
+  background: rgba(225, 29, 72, 0.18);
+  border: 1px solid #f43f5e;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.82rem;
+  color: #fecdd3;
+  line-height: 1.45;
+}
+
+/* Official Pass Card QR + Warning */
+.pass-once-banner {
+  margin-top: 0.85rem;
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.38), rgba(255, 85, 0, 0.32));
+  border: 1px solid #fb7185;
+  color: #fff;
+  text-align: center;
+  font-family: var(--font-cyber);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+}
+
+.pass-body-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.85fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+.pass-qr-box {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 184, 0, 0.45);
+  border-radius: 14px;
+  padding: 0.75rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pass-qr-box img {
+  width: 145px;
+  height: 145px;
+  border-radius: 8px;
+  background: #fff;
+  padding: 4px;
+}
+
+.qr-placeholder {
+  width: 145px;
+  height: 145px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-cyber);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.pass-qr-box small {
+  font-family: var(--font-cyber);
+  font-size: 0.64rem;
+  color: var(--gold);
+}
+
+.status-paid { color: #6ee7b7 !important; }
+.status-unverified { color: #fda4af !important; }
+
+/* Gate QR Scanner Section */
+.scanner-cabinet {
+  background: var(--bg-panel);
+  border: 2px solid rgba(255, 184, 0, 0.4);
+  border-radius: 24px;
+  padding: 1.6rem;
+}
+
+.scanner-lock-box {
+  text-align: center;
+  display: grid;
+  gap: 0.9rem;
+  justify-items: center;
+  padding: 1.2rem;
+}
+
+.scanner-input-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 1.4rem;
+  align-items: start;
+}
+
+.scanner-cam-panel,
+.scanner-manual-panel {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 1rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.qr-video {
+  width: 100%;
+  max-height: 260px;
+  border-radius: 12px;
+  background: #000;
+  object-fit: cover;
+}
+
+.camera-placeholder {
+  height: 180px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.cam-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.upload-qr-label {
+  cursor: pointer;
+}
+
+.scanner-manual-panel label {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.scanner-manual-panel label span {
+  font-family: var(--font-cyber);
+  font-size: 0.78rem;
+  color: var(--gold);
+}
+
+.scan-result-card {
+  margin-top: 1.4rem;
+  border-radius: 16px;
+  padding: 1.25rem;
+  text-align: center;
+  border: 2px solid transparent;
+}
+
+.scan-result-card.granted {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: #10b981;
+}
+
+.scan-result-card.denied {
+  background: rgba(225, 29, 72, 0.22);
+  border-color: #f43f5e;
+  animation: cameraShake 0.4s ease;
+}
+
+.scan-result-badge {
+  display: inline-block;
+  font-family: var(--font-cyber);
+  font-size: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  margin-bottom: 0.5rem;
+}
+
+.scan-result-card h3 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.35rem;
+}
+
+@media (max-width: 780px) {
+  .form-row-2,
+  .manual-grid,
+  .pass-body-grid,
+  .scanner-input-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "nexora-2k27",
+  "version": "2.0.0",
+  "description": "NEXORA 2K27 — MNR University SOET Freshers Fiesta Portal with Encrypted Single-Use QR Passes, Admin Excel Roster, and University Email/Google Login",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "google-auth-library": "^9.15.1",
+    "qrcode": "^1.5.4",
+    "xlsx": "^0.18.5"
+  }
+}

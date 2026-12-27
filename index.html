@@ -11,6 +11,8 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
 </head>
 <body class="intro-active">
   <!-- Global Ambient Ember & Starfield Canvas -->
@@ -27,11 +29,9 @@
     <div class="letterbox-bar top"></div>
     <div class="letterbox-bar bottom"></div>
 
-    <!-- Curtains -->
     <div class="curtain curtain-left"></div>
     <div class="curtain curtain-right"></div>
 
-    <!-- Spotlights -->
     <div class="spotlight spotlight-left"></div>
     <div class="spotlight spotlight-right"></div>
 
@@ -94,7 +94,7 @@
   </section>
 
   <!-- =========================================================
-       GAMIFIED PERSISTENT TOP HUD
+       GAMIFIED PERSISTENT TOP HUD + ADMIN LOGIN AT TOP
   ========================================================== -->
   <header class="game-hud" id="gameHud">
     <div class="hud-left">
@@ -118,13 +118,17 @@
     <nav class="hud-nav" aria-label="Primary Navigation">
       <a href="#schedule">Events</a>
       <a href="#fees">Entry Fees</a>
-      <a href="#passForge">Pass Forge</a>
+      <a href="#passPortal">Get Pass</a>
       <a href="#miniGame">Beat Rush</a>
+      <a href="#gateScanner">QR Gate</a>
     </nav>
 
     <div class="hud-actions">
+      <button id="adminModalBtn" class="hud-btn admin-pill" type="button">
+        🔐 Admin Login
+      </button>
       <button id="questDrawerBtn" class="hud-btn" type="button">
-        🏆 Quests <span id="questCountBadge">0/4</span>
+        🏆 <span id="questCountBadge">0/4</span>
       </button>
       <button id="soundToggleBtn" class="hud-btn icon-only" type="button" title="Toggle Sound FX">
         🔊
@@ -145,10 +149,121 @@
     <ul class="quest-list" id="questList">
       <li data-quest="intro"><span class="q-icon">⬜</span> Watch the Movie Entry Premiere <em>(+150 XP)</em></li>
       <li data-quest="schedule"><span class="q-icon">⬜</span> Activate a Day Hype Flare <em>(+100 XP)</em></li>
-      <li data-quest="pass"><span class="q-icon">⬜</span> Forge Your Preview Pass <em>(+150 XP)</em></li>
+      <li data-quest="pass"><span class="q-icon">⬜</span> Verify Email &amp; Unlock Entry Pass <em>(+150 XP)</em></li>
       <li data-quest="game"><span class="q-icon">⬜</span> Score 150+ in Beat Rush <em>(+200 XP)</em></li>
     </ul>
   </aside>
+
+  <!-- TOP ADMIN LOGIN & EXCEL PASS ROSTER MODAL -->
+  <div id="adminModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">CR / ORGANIZER CONTROL CENTER</span>
+          <h3 id="adminModalTitle">🔐 ADMIN LOGIN &amp; EXCEL PASS GENERATOR</h3>
+        </div>
+        <button id="closeAdminModal" class="modal-close" type="button" aria-label="Close Admin Panel">✕</button>
+      </div>
+
+      <!-- Admin Login View -->
+      <form id="adminLoginForm" class="admin-login-form">
+        <p class="admin-note">
+          Sign in as CR / Fest Admin to upload the Excel fee roster (<strong>Student Name</strong>, <strong>Department</strong>, <strong>Fees Status</strong>, <strong>Roll No</strong>, <strong>Year</strong>) and unlock student pass downloads &amp; gate QR scanning.
+        </p>
+        <div class="form-row-2">
+          <label>
+            <span>Admin Username</span>
+            <input type="text" id="adminUsername" value="admin" required />
+          </label>
+          <label>
+            <span>Admin Passcode</span>
+            <input type="password" id="adminPassword" placeholder="Enter Admin Passcode" required />
+          </label>
+        </div>
+        <p class="dev-hint" id="adminSetupHint">
+          Setup note: Configure <code>ADMIN_PASSWORD</code> in Vercel Environment Variables (default local/setup passcode: <code>NEXORA-CR-2K27</code>).
+        </p>
+        <button type="submit" class="btn-primary">🔓 Unlock Admin Dashboard</button>
+      </form>
+
+      <!-- Admin Authenticated Dashboard -->
+      <div id="adminDashboard" class="admin-dashboard hidden">
+        <div class="admin-topbar">
+          <div class="admin-stats">
+            <span class="stat-chip">Total: <strong id="statTotal">0</strong></span>
+            <span class="stat-chip paid">Paid: <strong id="statPaid">0</strong></span>
+            <span class="stat-chip unpaid">Unpaid: <strong id="statUnpaid">0</strong></span>
+            <span class="stat-chip scanned">Entered: <strong id="statScanned">0</strong></span>
+          </div>
+          <div class="admin-topbar-actions">
+            <span class="storage-pill" id="storageModeBadge">DB: checking...</span>
+            <button id="adminLogoutBtn" class="btn-secondary small" type="button">Log out</button>
+          </div>
+        </div>
+
+        <div class="admin-panels">
+          <!-- Upload Excel Sheet -->
+          <div class="admin-box">
+            <h4>📊 Upload Paid Student Excel Sheet (.xlsx / .xls / .csv)</h4>
+            <p class="small-muted">
+              Required columns: <strong>Student Name</strong>, <strong>Department</strong>, <strong>Fees Status</strong> (<code>PAID</code> / <code>UNPAID</code>), plus <strong>Roll No</strong> (or <strong>Email</strong>) &amp; <strong>Year</strong>.
+            </p>
+            <div class="excel-upload-row">
+              <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" />
+              <button id="uploadExcelBtn" class="btn-primary small" type="button">⬆ Upload &amp; Generate Passes</button>
+              <a href="/api/admin/roster?template=1" class="btn-secondary small">⬇ Sample Excel (.xlsx)</a>
+            </div>
+          </div>
+
+          <!-- Quick Add / Update Student -->
+          <form id="manualStudentForm" class="admin-box">
+            <h4>➕ Quick Add / Update Student</h4>
+            <div class="manual-grid">
+              <input type="text" id="mRoll" placeholder="Roll No (e.g. 26rbaim0001)" required />
+              <input type="text" id="mName" placeholder="Student Name" required />
+              <input type="text" id="mDept" placeholder="Department (e.g. SOET-AIML)" value="SOET" required />
+              <select id="mYear">
+                <option value="1st Year">1st Year (₹800/-)</option>
+                <option value="2nd Year">2nd Year (₹1000/-)</option>
+                <option value="3rd Year">3rd Year (₹800/-)</option>
+              </select>
+              <select id="mStatus">
+                <option value="PAID">PAID</option>
+                <option value="UNPAID">UNPAID</option>
+              </select>
+              <button type="submit" class="btn-primary small">Save Student</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Roster Table -->
+        <div class="roster-table-wrap">
+          <div class="roster-search-row">
+            <h4>📋 Live Student Roster</h4>
+            <input type="search" id="rosterSearch" placeholder="Search by Roll No or Name..." />
+          </div>
+          <div class="table-scroll">
+            <table class="roster-table">
+              <thead>
+                <tr>
+                  <th>Roll No</th>
+                  <th>Student Name</th>
+                  <th>Department</th>
+                  <th>Year &amp; Fee</th>
+                  <th>Fees Status</th>
+                  <th>Gate Scan</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="rosterTableBody">
+                <tr><td colspan="7" class="empty-cell">No students uploaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
@@ -199,13 +314,13 @@
           </div>
 
           <div class="hero-cta-row">
-            <a href="#passForge" class="btn-primary">🎟️ Forge My Pass Preview</a>
+            <a href="#passPortal" class="btn-primary">🔐 Login &amp; Download Pass</a>
             <a href="#fees" class="btn-secondary">💰 View Entry Fees</a>
           </div>
 
           <div class="strict-notice">
             <span class="pulse-dot"></span>
-            <span><strong>PASS-ONLY ENTRY:</strong> Only paid students will receive official passes and be allowed into the Fest. Pay your entry fees to your seniors before <strong>13 Jan 2027</strong>!</span>
+            <span><strong>PASS-ONLY ENTRY:</strong> Only paid students will receive encrypted single-use QR passes and be allowed into the Fest. Pay your entry fees now to your respected CR's before <strong>13 Jan 2027</strong>!</span>
           </div>
         </div>
 
@@ -238,8 +353,8 @@
           <span>★ BATCH 2026–2030 ★</span>
           <span>22 JAN: FLASHMOB &amp; BANNER LAUNCH</span>
           <span>★ 23 JAN: FRESHERS FIESTA ★</span>
-          <span>PAY BEFORE 13 JAN 2027</span>
-          <span>★ ONLY PAID ONES GET PASSES ★</span>
+          <span>PAY TO YOUR RESPECTED CR'S BY 13 JAN 2027</span>
+          <span>★ ENCRYPTED SINGLE-USE QR PASSES ★</span>
           <span>★ MNR UNIVERSITY ★</span>
           <span>SOET PRESENTS NEXORA 2K27</span>
           <span>★ BATCH 2026–2030 ★</span>
@@ -299,11 +414,10 @@
       <div class="section-header">
         <span class="section-kicker">CHOOSE YOUR SQUAD TIER</span>
         <h2>ENTRY FEES &amp; PASS RULES</h2>
-        <p>Pay your entry fees directly to your seniors before <strong>13 Jan 2027</strong> to lock your official Fest Pass.</p>
+        <p>Pay your entry fees directly to your respected CR's before <strong>13 Jan 2027</strong> to unlock your encrypted official Fest Pass.</p>
       </div>
 
       <div class="tiers-grid">
-        <!-- 1st Year -->
         <div class="tier-card featured" data-year="1st Year" data-fee="800">
           <div class="tier-ribbon">BATCH 2026–2030 HERO</div>
           <div class="tier-year">1ST YEAR</div>
@@ -312,12 +426,11 @@
           <ul class="tier-perks">
             <li>✔ 22 Jan Flashmob &amp; Banner Launch</li>
             <li>✔ 23 Jan Freshers Fiesta Full Access</li>
-            <li>✔ Official NEXORA 2K27 Fest Pass</li>
+            <li>✔ Encrypted Single-Use QR Pass</li>
           </ul>
           <button class="tier-select-btn" type="button">Select 1st Year (₹800/-)</button>
         </div>
 
-        <!-- 2nd Year -->
         <div class="tier-card vip" data-year="2nd Year" data-fee="1000">
           <div class="tier-ribbon gold">SENIOR VIP</div>
           <div class="tier-year">2ND YEAR</div>
@@ -326,12 +439,11 @@
           <ul class="tier-perks">
             <li>✔ Full 2-Day Fest &amp; Fiesta Access</li>
             <li>✔ Priority Senior Zone Entry</li>
-            <li>✔ Official NEXORA 2K27 Fest Pass</li>
+            <li>✔ Encrypted Single-Use QR Pass</li>
           </ul>
           <button class="tier-select-btn" type="button">Select 2nd Year (₹1000/-)</button>
         </div>
 
-        <!-- 3rd Year -->
         <div class="tier-card" data-year="3rd Year" data-fee="800">
           <div class="tier-ribbon crimson">OG MENTOR</div>
           <div class="tier-year">3RD YEAR</div>
@@ -340,7 +452,7 @@
           <ul class="tier-perks">
             <li>✔ Full 2-Day Fest &amp; Fiesta Access</li>
             <li>✔ Mentors &amp; Legends Zone</li>
-            <li>✔ Official NEXORA 2K27 Fest Pass</li>
+            <li>✔ Encrypted Single-Use QR Pass</li>
           </ul>
           <button class="tier-select-btn" type="button">Select 3rd Year (₹800/-)</button>
         </div>
@@ -349,56 +461,117 @@
       <div class="rule-banner">
         <div class="rule-icon">🛡️</div>
         <div class="rule-copy">
-          <h4>IMPORTANT: STRICTLY PASS-ONLY ENTRY</h4>
+          <h4>IMPORTANT: STRICTLY PAID &amp; SINGLE-USE PASS ENTRY</h4>
           <p>
-            <strong>Only paid students will get passes and will be allowed for the Fest.</strong>
-            Last date to pay is <strong>13 January 2027</strong>. Pay your entry fees now to your seniors and join us in the celebrations!
+            <strong>Only paid students will receive official encrypted QR passes and be allowed for the Fest.</strong>
+            Last date to pay is <strong>13 January 2027</strong>. Pay your entry fees now to your respected CR's and join us in the celebrations!
           </p>
         </div>
       </div>
     </section>
 
-    <!-- GAMIFIED PASS FORGE -->
-    <section class="section section-reveal" id="passForge">
+    <!-- SECURE STUDENT LOGIN & ENCRYPTED ENTRY PASS PORTAL -->
+    <section class="section section-reveal" id="passPortal">
       <div class="section-header">
-        <span class="section-kicker">INTERACTIVE COLLECTIBLE</span>
-        <h2>FORGE YOUR DIGITAL PASS PREVIEW</h2>
-        <p>Customize your NEXORA 2K27 Pass Card, check your fee tier, and download a hype card to show your squad!</p>
+        <span class="section-kicker">ENCRYPTED UNIVERSITY VERIFICATION</span>
+        <h2>STUDENT LOGIN &amp; ENTRY PASS DOWNLOAD</h2>
+        <p>
+          Sign in with your <strong>@mnruniversity.edu.in</strong> college email (or <strong>Continue with Google</strong>). The part before <code>@</code> is verified as your Roll Number against the CR/Admin fee sheet.
+        </p>
       </div>
 
       <div class="forge-layout">
-        <form id="passForm" class="forge-form" autocomplete="off">
-          <label>
-            <span>Your Full Name</span>
-            <input type="text" id="studentName" maxlength="28" placeholder="e.g. Aarav Sharma" required />
-          </label>
+        <!-- Left Column: Login Gate + Roll/Year Claim Form -->
+        <div class="portal-left-stack">
+          <!-- Step 1: University Auth Box -->
+          <div class="forge-form" id="studentAuthBox">
+            <div class="portal-step-badge">STEP 1 • MNR UNIVERSITY EMAIL LOGIN</div>
 
-          <label>
-            <span>Year &amp; Entry Fee Tier</span>
-            <select id="studentYear">
-              <option value="1st Year" data-fee="800">1st Year (Batch 2026–2030) — ₹800/-</option>
-              <option value="2nd Year" data-fee="1000">2nd Year — ₹1000/-</option>
-              <option value="3rd Year" data-fee="800">3rd Year — ₹800/-</option>
-            </select>
-          </label>
+            <div id="studentSignedOutView">
+              <div class="google-signin-wrap">
+                <div id="googleBtnContainer"></div>
+                <div id="googleFallbackNotice" class="google-fallback hidden">
+                  <button type="button" id="googleDisabledBtn" class="google-mock-btn" disabled>
+                    <span>G</span> Continue with Google (@mnruniversity.edu.in)
+                  </button>
+                  <small>Add <code>GOOGLE_CLIENT_ID</code> in Vercel Environment Variables to activate live Google Sign-In.</small>
+                </div>
+              </div>
 
-          <label>
-            <span>Department / Branch (Optional)</span>
-            <input type="text" id="studentBranch" maxlength="24" placeholder="e.g. SOET - CSE" value="SOET" />
-          </label>
+              <div class="or-divider"><span>OR VERIFY UNIVERSITY EMAIL</span></div>
 
-          <div class="forge-actions">
-            <button type="submit" class="btn-primary full">⚡ Forge Pass Preview (+150 XP)</button>
-            <button type="button" id="downloadPassBtn" class="btn-secondary full" disabled>
-              ⬇ Download Pass Card (PNG)
-            </button>
+              <form id="emailOtpForm" class="otp-form">
+                <label>
+                  <span>College University Email</span>
+                  <input
+                    type="email"
+                    id="mnrEmailInput"
+                    placeholder="e.g. 26rbaim0001@mnruniversity.edu.in"
+                    required
+                  />
+                </label>
+                <div class="email-examples">
+                  Examples: <code>26rbaim0001@mnruniversity.edu.in</code> (1st Yr), <code>25rbaim0007@mnruniversity.edu.in</code> (2nd Yr), <code>24rbaim0001@mnruniversity.edu.in</code> (3rd Yr)
+                </div>
+                <button type="submit" id="sendOtpBtn" class="btn-secondary full">
+                  ✉ Send Verification Code
+                </button>
+              </form>
+
+              <form id="verifyOtpForm" class="otp-form hidden">
+                <p id="otpNoticeText" class="otp-notice"></p>
+                <label>
+                  <span>Enter 6-Digit Code</span>
+                  <input type="text" id="otpCodeInput" maxlength="6" placeholder="123456" required />
+                </label>
+                <button type="submit" class="btn-primary full">🔓 Verify &amp; Sign In</button>
+              </form>
+            </div>
+
+            <div id="studentSignedInView" class="signed-in-card hidden">
+              <div>
+                <span class="verified-pill">✔ MNR UNIVERSITY VERIFIED</span>
+                <div class="signed-email" id="signedInEmail">26rbaim0001@mnruniversity.edu.in</div>
+                <div class="signed-roll">Verified Roll No: <strong id="signedInRoll">26rbaim0001</strong></div>
+              </div>
+              <button type="button" id="studentLogoutBtn" class="btn-secondary small">Switch Account</button>
+            </div>
           </div>
-          <p class="forge-disclaimer">
-            * Note: This preview is for hype &amp; registration prep. Official entry passes are issued only after paying your fee to your seniors by <strong>13 Jan 2027</strong>.
-          </p>
-        </form>
 
-        <!-- Live Holographic Pass Card -->
+          <!-- Step 2: Roll No & Year Lookup -->
+          <form id="claimPassForm" class="forge-form">
+            <div class="portal-step-badge">STEP 2 • VERIFY DETAILS &amp; DOWNLOAD PASS</div>
+
+            <label>
+              <span>Roll Number (Must match your MNR Email prefix)</span>
+              <input type="text" id="claimRollNo" placeholder="e.g. 26rbaim0001" required />
+            </label>
+
+            <label>
+              <span>Academic Year &amp; Fee Tier</span>
+              <select id="claimYear">
+                <option value="1st Year">1st Year (Batch 2026–2030) — ₹800/-</option>
+                <option value="2nd Year">2nd Year — ₹1000/-</option>
+                <option value="3rd Year">3rd Year — ₹800/-</option>
+              </select>
+            </label>
+
+            <div class="single-use-warning-box">
+              ⚠️ <strong>SECURITY WARNING:</strong> ONLY CAN BE USED ONCE. Your QR code is AES-256 encrypted and bound to your Roll No. Once scanned at entry, it permanently locks.
+            </div>
+
+            <div class="forge-actions">
+              <button type="submit" id="unlockPassBtn" class="btn-primary full">
+                🎟️ Unlock My Encrypted Entry Pass
+              </button>
+              <button type="button" id="downloadOfficialPassBtn" class="btn-secondary full" disabled>
+                ⬇ Download Official Entry Pass (PNG)
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Right Column: Official Encrypted VIP Pass Card -->
         <div class="pass-preview-wrap">
           <div id="livePassCard" class="vip-pass-card">
             <div class="pass-top">
@@ -410,29 +583,53 @@
               <span class="pass-year-pill" id="cardYearPill">1ST YEAR</span>
             </div>
 
-            <div class="pass-mid">
-              <div class="pass-field">
-                <small>GUEST / STUDENT</small>
-                <strong id="cardName">FRESHER PLAYER</strong>
+            <div class="pass-once-banner">
+              ⚠️ ONLY CAN BE USED ONCE — ENCRYPTED SINGLE-USE PASS
+            </div>
+
+            <div class="pass-body-grid">
+              <div class="pass-mid">
+                <div class="pass-field">
+                  <small>STUDENT NAME</small>
+                  <strong id="cardName">SIGN IN TO UNLOCK</strong>
+                </div>
+                <div class="pass-split">
+                  <div class="pass-field">
+                    <small>ROLL NO</small>
+                    <strong id="cardRollNo">--------</strong>
+                  </div>
+                  <div class="pass-field">
+                    <small>DEPARTMENT</small>
+                    <strong id="cardBranch">SOET</strong>
+                  </div>
+                </div>
+                <div class="pass-split">
+                  <div class="pass-field">
+                    <small>PAYMENT STATUS</small>
+                    <strong id="cardPaymentStatus" class="status-unverified">LOCKED</strong>
+                  </div>
+                  <div class="pass-field">
+                    <small>PASS AMOUNT</small>
+                    <strong id="cardFee">₹800/-</strong>
+                  </div>
+                </div>
               </div>
-              <div class="pass-split">
-                <div class="pass-field">
-                  <small>DEPARTMENT</small>
-                  <strong id="cardBranch">SOET</strong>
+
+              <div class="pass-qr-box">
+                <img id="cardQrImg" alt="Encrypted Entry QR Code" class="hidden" />
+                <div id="cardQrPlaceholder" class="qr-placeholder">
+                  🔒<br /><span>ENCRYPTED QR<br />LOCKED</span>
                 </div>
-                <div class="pass-field">
-                  <small>ENTRY FEE DUE</small>
-                  <strong id="cardFee">₹800/-</strong>
-                </div>
+                <small id="cardPassId">ID: PENDING</small>
               </div>
             </div>
 
             <div class="pass-bottom">
               <div>
                 <div class="pass-dates">22 JAN FLASHMOB • 23 JAN FIESTA</div>
-                <div class="pass-deadline">PAY TO SENIORS BY 13 JAN 2027</div>
+                <div class="pass-deadline">PAY TO YOUR RESPECTED CR'S BY 13 JAN 2027</div>
               </div>
-              <div class="pass-status" id="cardStatus">PREVIEW • PAY TO ACTIVATE</div>
+              <div class="pass-status" id="cardStatus">VERIFY &amp; CLAIM</div>
             </div>
             <div class="pass-holo-bar"></div>
           </div>
@@ -468,12 +665,63 @@
       </div>
     </section>
 
+    <!-- GATE ENTRY QR VERIFICATION SCANNER (AT THE END) -->
+    <section class="section section-reveal" id="gateScanner">
+      <div class="section-header">
+        <span class="section-kicker">CR / GATE SECURITY CHECKPOINT</span>
+        <h2>SINGLE-USE QR GATE SCANNER</h2>
+        <p>
+          Encrypted passes can only be scanned <strong>once</strong>. Once a student enters, any repeat scan immediately displays <strong>ALREADY SCANNED — ENTRY DENIED</strong>.
+        </p>
+      </div>
+
+      <div class="scanner-cabinet">
+        <div id="scannerLockedNotice" class="scanner-lock-box">
+          <p>🔐 Gate Scanner requires CR / Admin Login from the top bar.</p>
+          <button id="scannerOpenAdminBtn" class="btn-primary small" type="button">Open Admin Login</button>
+        </div>
+
+        <div id="scannerControls" class="scanner-controls hidden">
+          <div class="scanner-input-grid">
+            <div class="scanner-cam-panel">
+              <video id="qrVideo" class="qr-video hidden" playsinline muted></video>
+              <div id="cameraPlaceholder" class="camera-placeholder">
+                📷 Live Camera Ready for Gate Scanning
+              </div>
+              <div class="cam-btn-row">
+                <button id="startCamScanBtn" class="btn-primary small" type="button">📷 Start Camera Scan</button>
+                <button id="stopCamScanBtn" class="btn-secondary small hidden" type="button">⏹ Stop Camera</button>
+                <label class="btn-secondary small upload-qr-label">
+                  🖼 Scan Pass Image
+                  <input type="file" id="qrImageInput" accept="image/*" hidden />
+                </label>
+              </div>
+            </div>
+
+            <form id="manualVerifyForm" class="scanner-manual-panel">
+              <label>
+                <span>Or Paste Encrypted QR Token</span>
+                <textarea id="qrTokenInput" rows="4" placeholder="NX1...."></textarea>
+              </label>
+              <button type="submit" class="btn-primary full">🛡 Verify &amp; Admit Student</button>
+            </form>
+          </div>
+
+          <div id="scanResultCard" class="scan-result-card hidden" aria-live="polite">
+            <div id="scanResultBadge" class="scan-result-badge">RESULT</div>
+            <h3 id="scanResultHeadline"></h3>
+            <p id="scanResultDetails"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- MOVIE END-CREDITS FOOTER -->
     <footer class="credits-footer">
       <div class="credits-spotlight">
         <img src="assets/nexora-crest.jpg" alt="MNR University NEXORA 2K27" class="footer-crest" />
         <p class="credits-kicker">END CREDITS // SEE YOU AT THE PREMIERE</p>
-        <h2>PAY YOUR ENTRY FEES NOW TO YOUR SENIORS</h2>
+        <h2>PAY YOUR ENTRY FEES NOW TO YOUR RESPECTED CR'S</h2>
         <p class="credits-meta">
           1st Year: <strong>₹800/-</strong> &nbsp;•&nbsp; 2nd Year: <strong>₹1000/-</strong> &nbsp;•&nbsp; 3rd Year: <strong>₹800/-</strong><br />
           Last Date to Pay: <strong>13 January 2027</strong> &nbsp;|&nbsp; Fest Dates: <strong>22nd &amp; 23rd January 2027</strong>

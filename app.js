@@ -1,13 +1,13 @@
 /* =========================================================
    NEXORA 2K27 — MNR UNIVERSITY SOET FRESHERS FIESTA
-   Cinematic Movie-Entry + Gamified Interactive Engine
+   Cinematic Movie-Entry + Gamified Engine + Secure Passes
 ========================================================= */
 
 (() => {
   'use strict';
 
   // -------------------------------------------------------
-  // 1. WEB AUDIO SYNTHESIS ENGINE (Zero external audio files)
+  // 1. WEB AUDIO SYNTHESIS ENGINE
   // -------------------------------------------------------
   class SoundEngine {
     constructor() {
@@ -48,19 +48,14 @@
       osc.stop(now + duration);
     }
 
-    playProjectorTick() {
-      this.playTone(950, 0.06, 'square', 0.07, 320);
-    }
-
+    playProjectorTick() { this.playTone(950, 0.06, 'square', 0.07, 320); }
     playCinemaRiser() {
       if (this.muted || !this.ctx) return;
       this.playTone(55, 2.2, 'sawtooth', 0.08, 165);
       this.playTone(110, 2.2, 'triangle', 0.07, 330);
     }
-
     playTitleSlam() {
       if (this.muted || !this.ctx) return;
-      // Deep cinema sub-drop + bright brassy chord
       this.playTone(140, 1.3, 'sine', 0.28, 32);
       this.playTone(220, 0.85, 'sawtooth', 0.1, 110);
       setTimeout(() => {
@@ -69,21 +64,21 @@
         this.playTone(659.25, 0.6, 'triangle', 0.08);
       }, 90);
     }
-
     playSparkle() {
       this.playTone(587.33, 0.14, 'triangle', 0.11, 880);
       setTimeout(() => this.playTone(880, 0.2, 'sine', 0.09, 1318), 70);
     }
-
     playBeatNote(lane) {
       const notes = [261.63, 329.63, 392.0, 523.25];
       this.playTone(notes[lane % 4], 0.16, 'triangle', 0.14);
     }
-
     playQuestUnlock() {
       [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
         setTimeout(() => this.playTone(freq, 0.22, 'triangle', 0.1), i * 75);
       });
+    }
+    playDenied() {
+      this.playTone(190, 0.25, 'sawtooth', 0.16, 110);
     }
   }
 
@@ -121,8 +116,7 @@
       const angle = Math.random() * Math.PI * 2;
       const speed = Math.random() * 7 + 2;
       bursts.push({
-        x,
-        y,
+        x, y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         r: Math.random() * 3.5 + 1.5,
@@ -135,7 +129,6 @@
 
   function renderParticles() {
     emberCtx.clearRect(0, 0, emberCanvas.width, emberCanvas.height);
-
     for (const e of embers) {
       e.x += e.vx + Math.sin(e.y * 0.01) * 0.2;
       e.y += e.vy;
@@ -148,7 +141,6 @@
       emberCtx.fillStyle = `hsla(${e.hue}, 100%, 60%, ${e.alpha})`;
       emberCtx.fill();
     }
-
     for (let i = bursts.length - 1; i >= 0; i--) {
       const p = bursts[i];
       p.x += p.vx;
@@ -170,7 +162,6 @@
   }
   requestAnimationFrame(renderParticles);
 
-  // Desktop glowing cursor follower
   const cursorGlow = document.getElementById('cursorGlow');
   window.addEventListener('pointermove', (e) => {
     if (cursorGlow) {
@@ -182,12 +173,7 @@
   // -------------------------------------------------------
   // 3. GAMIFIED QUEST & XP STATE
   // -------------------------------------------------------
-  const QUEST_XP = {
-    intro: 150,
-    schedule: 100,
-    pass: 150,
-    game: 200,
-  };
+  const QUEST_XP = { intro: 150, schedule: 100, pass: 150, game: 200 };
   const MAX_XP = 600;
   const completedQuests = new Set();
 
@@ -208,15 +194,12 @@
       el.style.transform = 'translateX(20px)';
       el.style.transition = 'all 0.3s ease';
       setTimeout(() => el.remove(), 320);
-    }, 3200);
+    }, 3400);
   }
 
   function updateHud() {
     let xp = 0;
-    completedQuests.forEach((q) => {
-      xp += QUEST_XP[q] || 0;
-    });
-
+    completedQuests.forEach((q) => { xp += QUEST_XP[q] || 0; });
     const pct = Math.min(100, Math.round((xp / MAX_XP) * 100));
     xpBarFill.style.width = `${pct}%`;
     xpText.textContent = `${xp} / ${MAX_XP} XP`;
@@ -229,8 +212,7 @@
     playerRank.textContent = rank;
 
     questList.querySelectorAll('li').forEach((li) => {
-      const key = li.dataset.quest;
-      const done = completedQuests.has(key);
+      const done = completedQuests.has(li.dataset.quest);
       li.classList.toggle('done', done);
       li.querySelector('.q-icon').textContent = done ? '✅' : '⬜';
     });
@@ -243,7 +225,6 @@
     sfx.playQuestUnlock();
     showToast(`🏆 Quest Complete: ${label} (+${QUEST_XP[key]} XP)`);
     burstParticles(window.innerWidth / 2, 120, 55);
-
     if (completedQuests.size === 4) {
       setTimeout(() => {
         showToast('👑 MAX RANK UNLOCKED: FIESTA LEGEND! See you on 22–23 Jan!');
@@ -253,7 +234,6 @@
     }
   }
 
-  // Quest Drawer Toggle
   const questDrawer = document.getElementById('questDrawer');
   document.getElementById('questDrawerBtn').addEventListener('click', () => {
     questDrawer.classList.toggle('open');
@@ -262,7 +242,6 @@
     questDrawer.classList.remove('open');
   });
 
-  // Sound Mute Toggle
   const soundToggleBtn = document.getElementById('soundToggleBtn');
   soundToggleBtn.addEventListener('click', () => {
     sfx.unlock();
@@ -295,14 +274,11 @@
   }
 
   function setStage(name) {
-    Object.entries(stages).forEach(([key, el]) => {
-      el.classList.toggle('active', key === name);
-    });
+    Object.entries(stages).forEach(([key, el]) => el.classList.toggle('active', key === name));
   }
 
   function scheduleIntro(fn, delay) {
-    const id = setTimeout(fn, delay);
-    introTimers.push(id);
+    introTimers.push(setTimeout(fn, delay));
   }
 
   function finishIntro(watchedFull = false) {
@@ -311,74 +287,35 @@
     scheduleIntro(() => {
       cinemaIntro.classList.add('hidden');
       document.body.classList.remove('intro-active');
-      if (watchedFull) {
-        completeQuest('intro', 'Movie Premiere Entry Watched');
-      } else {
-        showToast('🎬 Entered NEXORA 2K27 Fest Portal!');
-      }
+      if (watchedFull) completeQuest('intro', 'Movie Premiere Entry Watched');
+      else showToast('🎬 Entered NEXORA 2K27 Fest Portal!');
     }, 550);
   }
 
   function playMovieEntrySequence() {
     clearIntroTimers();
     sfx.unlock();
-
-    // Reset state
     document.body.classList.add('intro-active');
     cinemaIntro.classList.remove('hidden', 'curtains-open', 'shake');
     cinemaIntro.classList.add('started');
     teaserLines.forEach((l) => l.classList.remove('visible'));
 
-    // Stage 1: 3-2-1 Film Reel Countdown
     setStage('countdown');
     filmNumber.textContent = '3';
     sfx.playProjectorTick();
-
-    scheduleIntro(() => {
-      filmNumber.textContent = '2';
-      sfx.playProjectorTick();
-    }, 750);
-
-    scheduleIntro(() => {
-      filmNumber.textContent = '1';
-      sfx.playProjectorTick();
-    }, 1500);
-
-    // Stage 2: MNR University & SOET Studio Card
-    scheduleIntro(() => {
-      setStage('studio');
-      sfx.playCinemaRiser();
-    }, 2250);
-
-    // Stage 3: Trailer Kinetic Teaser Lines
-    scheduleIntro(() => {
-      setStage('teaser');
-      teaserLines[0].classList.add('visible');
-      sfx.playProjectorTick();
-    }, 4700);
-
-    scheduleIntro(() => {
-      teaserLines[1].classList.add('visible');
-      sfx.playProjectorTick();
-    }, 5650);
-
-    scheduleIntro(() => {
-      teaserLines[2].classList.add('visible');
-      sfx.playSparkle();
-    }, 6600);
-
-    // Stage 4: Blockbuster Title Slam + Shake + Embers
+    scheduleIntro(() => { filmNumber.textContent = '2'; sfx.playProjectorTick(); }, 750);
+    scheduleIntro(() => { filmNumber.textContent = '1'; sfx.playProjectorTick(); }, 1500);
+    scheduleIntro(() => { setStage('studio'); sfx.playCinemaRiser(); }, 2250);
+    scheduleIntro(() => { setStage('teaser'); teaserLines[0].classList.add('visible'); sfx.playProjectorTick(); }, 4700);
+    scheduleIntro(() => { teaserLines[1].classList.add('visible'); sfx.playProjectorTick(); }, 5650);
+    scheduleIntro(() => { teaserLines[2].classList.add('visible'); sfx.playSparkle(); }, 6600);
     scheduleIntro(() => {
       setStage('slam');
       cinemaIntro.classList.add('shake');
       sfx.playTitleSlam();
       burstParticles(window.innerWidth / 2, window.innerHeight / 2, 95);
     }, 7900);
-
-    // Reveal Main Website
-    scheduleIntro(() => {
-      finishIntro(true);
-    }, 10300);
+    scheduleIntro(() => finishIntro(true), 10300);
   }
 
   function resetToIntroGate() {
@@ -394,7 +331,7 @@
   document.getElementById('replayIntroBtn').addEventListener('click', resetToIntroGate);
 
   // -------------------------------------------------------
-  // 5. LIVE COUNTDOWNS (13 Jan 2027 & 22 Jan 2027)
+  // 5. LIVE COUNTDOWNS & 3D POSTER
   // -------------------------------------------------------
   const payTarget = new Date('2027-01-13T23:59:59+05:30').getTime();
   const festTarget = new Date('2027-01-22T09:00:00+05:30').getTime();
@@ -407,23 +344,15 @@
     const h = Math.floor((diff % 86400000) / 3600000);
     const m = Math.floor((diff % 3600000) / 60000);
     const s = Math.floor((diff % 60000) / 1000);
-
     container.querySelector('[data-unit="d"]').textContent = String(d).padStart(2, '0');
     container.querySelector('[data-unit="h"]').textContent = String(h).padStart(2, '0');
     container.querySelector('[data-unit="m"]').textContent = String(m).padStart(2, '0');
     container.querySelector('[data-unit="s"]').textContent = String(s).padStart(2, '0');
   }
+  updateClock('payCountdown', payTarget);
+  updateClock('festCountdown', festTarget);
+  setInterval(() => { updateClock('payCountdown', payTarget); updateClock('festCountdown', festTarget); }, 1000);
 
-  function tickCountdowns() {
-    updateClock('payCountdown', payTarget);
-    updateClock('festCountdown', festTarget);
-  }
-  tickCountdowns();
-  setInterval(tickCountdowns, 1000);
-
-  // -------------------------------------------------------
-  // 6. 3D POSTER TILT & FLIP SHOWCASE
-  // -------------------------------------------------------
   const posterStage = document.getElementById('posterStage');
   const posterCard3d = document.getElementById('posterCard3d');
   const flipPosterBtn = document.getElementById('flipPosterBtn');
@@ -436,7 +365,6 @@
     const baseRotY = posterFlipped ? 180 : 0;
     posterCard3d.style.transform = `rotateY(${baseRotY + x * 22}deg) rotateX(${-y * 18}deg)`;
   });
-
   posterStage.addEventListener('mouseleave', () => {
     posterCard3d.style.transform = posterFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
   });
@@ -449,20 +377,15 @@
     posterCard3d.style.transform = posterFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
     flipPosterBtn.textContent = posterFlipped ? '🔄 Flip to Event Poster' : '🔄 Flip to Official Crest';
   }
-
   flipPosterBtn.addEventListener('click', togglePosterFlip);
   posterCard3d.addEventListener('click', togglePosterFlip);
 
-  // -------------------------------------------------------
-  // 7. EVENT CHAPTERS HYPE FLARES & SCROLL REVEAL
-  // -------------------------------------------------------
   document.querySelectorAll('.chapter-action-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       sfx.unlock();
       sfx.playSparkle();
       const rect = e.currentTarget.getBoundingClientRect();
       burstParticles(rect.left + rect.width / 2, rect.top, 60);
-
       if (btn.dataset.flare === 'day2') {
         document.body.classList.remove('stage-flash');
         void document.body.offsetWidth;
@@ -473,154 +396,604 @@
   });
 
   const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('in-view');
-        }
-      });
-    },
-    { threshold: 0.12 }
+    (entries) => entries.forEach((entry) => entry.isIntersecting && entry.target.classList.add('in-view')),
+    { threshold: 0.1 }
   );
   document.querySelectorAll('.section-reveal').forEach((sec) => observer.observe(sec));
 
   // -------------------------------------------------------
-  // 8. FEE TIER SELECTION & DIGITAL VIP PASS FORGE + PNG EXPORT
+  // 6. API HELPERS & APP STATE
   // -------------------------------------------------------
-  const studentYear = document.getElementById('studentYear');
-  const studentName = document.getElementById('studentName');
-  const studentBranch = document.getElementById('studentBranch');
-  const cardYearPill = document.getElementById('cardYearPill');
-  const cardName = document.getElementById('cardName');
-  const cardBranch = document.getElementById('cardBranch');
-  const cardFee = document.getElementById('cardFee');
-  const cardStatus = document.getElementById('cardStatus');
-  const livePassCard = document.getElementById('livePassCard');
-  const downloadPassBtn = document.getElementById('downloadPassBtn');
-
-  function getSelectedFee() {
-    const opt = studentYear.options[studentYear.selectedIndex];
-    return opt ? opt.dataset.fee : '800';
+  async function apiJson(url, options = {}) {
+    const res = await fetch(url, {
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || data.message || `Request failed (${res.status})`);
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
   }
 
+  // -------------------------------------------------------
+  // 7. TOP ADMIN LOGIN & EXCEL PASS GENERATOR
+  // -------------------------------------------------------
+  const adminModal = document.getElementById('adminModal');
+  const adminModalBtn = document.getElementById('adminModalBtn');
+  const closeAdminModal = document.getElementById('closeAdminModal');
+  const adminLoginForm = document.getElementById('adminLoginForm');
+  const adminDashboard = document.getElementById('adminDashboard');
+  const rosterTableBody = document.getElementById('rosterTableBody');
+  const rosterSearch = document.getElementById('rosterSearch');
+  const scannerLockedNotice = document.getElementById('scannerLockedNotice');
+  const scannerControls = document.getElementById('scannerControls');
+
+  let isAdminAuthenticated = false;
+  let cachedRoster = [];
+
+  function openAdminModal() { adminModal.classList.add('open'); }
+  function closeAdminModalFn() { adminModal.classList.remove('open'); }
+
+  adminModalBtn.addEventListener('click', openAdminModal);
+  document.getElementById('scannerOpenAdminBtn').addEventListener('click', openAdminModal);
+  closeAdminModal.addEventListener('click', closeAdminModalFn);
+  adminModal.addEventListener('click', (e) => {
+    if (e.target === adminModal) closeAdminModalFn();
+  });
+
+  function syncAdminUi(loggedIn) {
+    isAdminAuthenticated = loggedIn;
+    adminModalBtn.classList.toggle('logged-in', loggedIn);
+    adminModalBtn.textContent = loggedIn ? '✅ CR Admin Active' : '🔐 Admin Login';
+    adminLoginForm.classList.toggle('hidden', loggedIn);
+    adminDashboard.classList.toggle('hidden', !loggedIn);
+    scannerLockedNotice.classList.toggle('hidden', loggedIn);
+    scannerControls.classList.toggle('hidden', !loggedIn);
+  }
+
+  function renderRosterTable() {
+    const query = (rosterSearch.value || '').trim().toLowerCase();
+    const filtered = cachedRoster.filter(
+      (s) => !query || s.rollNo.includes(query) || s.name.toLowerCase().includes(query) || s.department.toLowerCase().includes(query)
+    );
+    if (!filtered.length) {
+      rosterTableBody.innerHTML = '<tr><td colspan="7" class="empty-cell">No matching students found.</td></tr>';
+      return;
+    }
+    rosterTableBody.innerHTML = filtered
+      .map((s) => `
+        <tr>
+          <td><code>${s.rollNo}</code></td>
+          <td>${s.name}</td>
+          <td>${s.department}</td>
+          <td>${s.year} (₹${s.feeAmount}/-)</td>
+          <td><span class="${s.feesStatus === 'PAID' ? 'badge-paid' : 'badge-unpaid'}">${s.feesStatus}</span></td>
+          <td>${s.scanned ? '<span class="badge-scanned">SCANNED</span>' : 'NOT SCANNED'}</td>
+          <td>
+            <button class="btn-secondary small toggle-fee-btn" data-roll="${s.rollNo}" type="button">
+              ${s.feesStatus === 'PAID' ? 'Mark Unpaid' : 'Mark Paid'}
+            </button>
+          </td>
+        </tr>
+      `)
+      .join('');
+
+    rosterTableBody.querySelectorAll('.toggle-fee-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await apiJson('/api/admin/roster', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'toggleFee', rollNo: btn.dataset.roll }),
+          });
+          showToast(`Updated fee status for ${btn.dataset.roll}`);
+          await loadRoster();
+        } catch (err) {
+          showToast(`❌ ${err.message}`);
+        }
+      });
+    });
+  }
+
+  async function loadRoster() {
+    if (!isAdminAuthenticated) return;
+    try {
+      const data = await apiJson('/api/admin/roster');
+      cachedRoster = data.students || [];
+      document.getElementById('statTotal').textContent = data.stats.total;
+      document.getElementById('statPaid').textContent = data.stats.paid;
+      document.getElementById('statUnpaid').textContent = data.stats.unpaid;
+      document.getElementById('statScanned').textContent = data.stats.scanned;
+      document.getElementById('storageModeBadge').textContent = `DB: ${data.storageMode}`;
+      renderRosterTable();
+    } catch (err) {
+      showToast(`❌ ${err.message}`);
+    }
+  }
+
+  rosterSearch.addEventListener('input', renderRosterTable);
+
+  adminLoginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await apiJson('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: document.getElementById('adminUsername').value,
+          password: document.getElementById('adminPassword').value,
+        }),
+      });
+      syncAdminUi(true);
+      showToast('🔓 CR / Admin Dashboard unlocked!');
+      await loadRoster();
+    } catch (err) {
+      sfx.playDenied();
+      showToast(`❌ ${err.message}`);
+    }
+  });
+
+  document.getElementById('adminLogoutBtn').addEventListener('click', async () => {
+    await apiJson('/api/admin/login', { method: 'DELETE' }).catch(() => {});
+    syncAdminUi(false);
+    showToast('Logged out of Admin Dashboard.');
+  });
+
+  document.getElementById('uploadExcelBtn').addEventListener('click', async () => {
+    const fileInput = document.getElementById('excelFileInput');
+    const file = fileInput.files?.[0];
+    if (!file) {
+      showToast('Please choose an .xlsx, .xls, or .csv file first.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const base64 = String(reader.result).split(',')[1];
+        const res = await apiJson('/api/admin/roster', {
+          method: 'POST',
+          body: JSON.stringify({ fileBase64: base64 }),
+        });
+        showToast(`📊 Imported ${res.imported} students (${res.paid} PAID)!`);
+        await loadRoster();
+      } catch (err) {
+        showToast(`❌ ${err.message}`);
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('manualStudentForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await apiJson('/api/admin/roster', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'upsert',
+          rollNo: document.getElementById('mRoll').value,
+          name: document.getElementById('mName').value,
+          department: document.getElementById('mDept').value,
+          year: document.getElementById('mYear').value,
+          feesStatus: document.getElementById('mStatus').value,
+        }),
+      });
+      showToast('✅ Student saved to roster!');
+      e.target.reset();
+      document.getElementById('mDept').value = 'SOET';
+      await loadRoster();
+    } catch (err) {
+      showToast(`❌ ${err.message}`);
+    }
+  });
+
+  // -------------------------------------------------------
+  // 8. STUDENT UNIVERSITY LOGIN (GOOGLE + EMAIL OTP) & PASS CLAIM
+  // -------------------------------------------------------
+  const studentSignedOutView = document.getElementById('studentSignedOutView');
+  const studentSignedInView = document.getElementById('studentSignedInView');
+  const signedInEmail = document.getElementById('signedInEmail');
+  const signedInRoll = document.getElementById('signedInRoll');
+  const claimRollNo = document.getElementById('claimRollNo');
+  const claimYear = document.getElementById('claimYear');
+
+  const emailOtpForm = document.getElementById('emailOtpForm');
+  const verifyOtpForm = document.getElementById('verifyOtpForm');
+  const otpNoticeText = document.getElementById('otpNoticeText');
+  let activeChallengeToken = '';
+  let activeChallengeEmail = '';
+
+  const cardYearPill = document.getElementById('cardYearPill');
+  const cardName = document.getElementById('cardName');
+  const cardRollNo = document.getElementById('cardRollNo');
+  const cardBranch = document.getElementById('cardBranch');
+  const cardPaymentStatus = document.getElementById('cardPaymentStatus');
+  const cardFee = document.getElementById('cardFee');
+  const cardQrImg = document.getElementById('cardQrImg');
+  const cardQrPlaceholder = document.getElementById('cardQrPlaceholder');
+  const cardPassId = document.getElementById('cardPassId');
+  const cardStatus = document.getElementById('cardStatus');
+  const livePassCard = document.getElementById('livePassCard');
+  const downloadOfficialPassBtn = document.getElementById('downloadOfficialPassBtn');
+
+  let issuedPass = null;
+
+  function applyStudentSession(student) {
+    if (student) {
+      studentSignedOutView.classList.add('hidden');
+      studentSignedInView.classList.remove('hidden');
+      signedInEmail.textContent = student.email;
+      signedInRoll.textContent = student.rollNo;
+      claimRollNo.value = student.rollNo;
+      if (student.rollNo.startsWith('24')) claimYear.value = '3rd Year';
+      else if (student.rollNo.startsWith('25')) claimYear.value = '2nd Year';
+      else claimYear.value = '1st Year';
+    } else {
+      studentSignedOutView.classList.remove('hidden');
+      studentSignedInView.classList.add('hidden');
+    }
+  }
+
+  // Tier Card Click -> Scroll to Pass Portal & Preselect Year
   document.querySelectorAll('.tier-card').forEach((card) => {
-    const btn = card.querySelector('.tier-select-btn');
-    btn.addEventListener('click', () => {
+    card.querySelector('.tier-select-btn').addEventListener('click', () => {
       sfx.unlock();
       sfx.playSparkle();
       document.querySelectorAll('.tier-card').forEach((c) => c.classList.remove('selected'));
       card.classList.add('selected');
-      studentYear.value = card.dataset.year;
+      claimYear.value = card.dataset.year;
       cardYearPill.textContent = card.dataset.year.toUpperCase();
       cardFee.textContent = `₹${card.dataset.fee}/-`;
-      document.getElementById('passForge').scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('passPortal').scrollIntoView({ behavior: 'smooth' });
       showToast(`🎟️ Selected ${card.dataset.year} Tier (₹${card.dataset.fee}/-)`);
     });
   });
 
-  document.getElementById('passForm').addEventListener('submit', (e) => {
+  emailOtpForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    sfx.unlock();
-    sfx.playTitleSlam();
+    try {
+      const email = document.getElementById('mnrEmailInput').value.trim();
+      const res = await apiJson('/api/auth/email', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'request-otp', email }),
+      });
+      activeChallengeToken = res.challengeToken;
+      activeChallengeEmail = email;
+      otpNoticeText.textContent = res.message;
+      verifyOtpForm.classList.remove('hidden');
+      if (res.demoOtp) {
+        document.getElementById('otpCodeInput').value = res.demoOtp;
+      }
+      showToast('✉ Verification code generated!');
+    } catch (err) {
+      sfx.playDenied();
+      showToast(`❌ ${err.message}`);
+    }
+  });
 
-    const nameVal = (studentName.value || 'FRESHER HERO').trim().toUpperCase();
-    const yearVal = studentYear.value;
-    const feeVal = getSelectedFee();
-    const branchVal = (studentBranch.value || 'SOET').trim().toUpperCase();
+  verifyOtpForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await apiJson('/api/auth/email', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'verify-otp',
+          email: activeChallengeEmail,
+          otp: document.getElementById('otpCodeInput').value.trim(),
+          challengeToken: activeChallengeToken,
+        }),
+      });
+      applyStudentSession(res.student);
+      verifyOtpForm.classList.add('hidden');
+      showToast(`✅ Signed in as ${res.student.email}`);
+    } catch (err) {
+      sfx.playDenied();
+      showToast(`❌ ${err.message}`);
+    }
+  });
 
-    cardName.textContent = nameVal;
-    cardYearPill.textContent = yearVal.toUpperCase();
-    cardBranch.textContent = branchVal;
-    cardFee.textContent = `₹${feeVal}/-`;
-    cardStatus.textContent = `READY • PAY ₹${feeVal}/- TO SENIORS`;
+  document.getElementById('studentLogoutBtn').addEventListener('click', async () => {
+    await apiJson('/api/auth/session', { method: 'DELETE' }).catch(() => {});
+    applyStudentSession(null);
+    issuedPass = null;
+    downloadOfficialPassBtn.disabled = true;
+    cardQrImg.classList.add('hidden');
+    cardQrPlaceholder.classList.remove('hidden');
+    showToast('Signed out of Student Account.');
+  });
+
+  function renderIssuedPass(pass) {
+    issuedPass = pass;
+    cardYearPill.textContent = pass.year.toUpperCase();
+    cardName.textContent = pass.name.toUpperCase();
+    cardRollNo.textContent = pass.rollNo.toUpperCase();
+    cardBranch.textContent = pass.department.toUpperCase();
+    cardPaymentStatus.textContent = pass.feesStatus;
+    cardPaymentStatus.className = 'status-paid';
+    cardFee.textContent = `₹${pass.feeAmount}/-`;
+    cardQrImg.src = pass.qrDataUrl;
+    cardQrImg.classList.remove('hidden');
+    cardQrPlaceholder.classList.add('hidden');
+    cardPassId.textContent = `ID: ${pass.passId}`;
+    cardStatus.textContent = pass.scanned ? 'ALREADY SCANNED' : 'ONLY CAN BE USED ONCE';
 
     livePassCard.classList.remove('forged');
     void livePassCard.offsetWidth;
     livePassCard.classList.add('forged');
+    downloadOfficialPassBtn.disabled = false;
+  }
 
-    downloadPassBtn.disabled = false;
-    const rect = livePassCard.getBoundingClientRect();
-    burstParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, 65);
-    completeQuest('pass', 'Forged NEXORA 2K27 Preview Pass');
+  document.getElementById('claimPassForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    sfx.unlock();
+    try {
+      const res = await apiJson('/api/pass/issue', {
+        method: 'POST',
+        body: JSON.stringify({
+          rollNo: claimRollNo.value.trim(),
+          year: claimYear.value,
+        }),
+      });
+      renderIssuedPass(res.pass);
+      sfx.playTitleSlam();
+      const rect = livePassCard.getBoundingClientRect();
+      burstParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, 65);
+      completeQuest('pass', 'Unlocked Encrypted Single-Use Entry Pass');
+    } catch (err) {
+      sfx.playDenied();
+      showToast(`❌ ${err.message}`);
+    }
   });
 
-  downloadPassBtn.addEventListener('click', () => {
+  downloadOfficialPassBtn.addEventListener('click', () => {
+    if (!issuedPass) return;
     const canvas = document.createElement('canvas');
-    canvas.width = 960;
-    canvas.height = 540;
+    canvas.width = 1040;
+    canvas.height = 580;
     const ctx = canvas.getContext('2d');
 
-    // Background gradient
-    const grad = ctx.createLinearGradient(0, 0, 960, 540);
+    const grad = ctx.createLinearGradient(0, 0, 1040, 580);
     grad.addColorStop(0, '#12071d');
     grad.addColorStop(0.55, '#2b0917');
     grad.addColorStop(1, '#090612');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 960, 540);
+    ctx.fillRect(0, 0, 1040, 580);
 
-    // Gold border
     ctx.strokeStyle = '#ffb800';
     ctx.lineWidth = 6;
-    ctx.strokeRect(18, 18, 924, 504);
+    ctx.strokeRect(18, 18, 1004, 544);
 
     // Header
     ctx.fillStyle = '#ffb800';
-    ctx.font = 'bold 54px Impact, sans-serif';
-    ctx.fillText('NEXORA 2K27 — PREVIEW PASS', 55, 95);
+    ctx.font = 'bold 52px Impact, sans-serif';
+    ctx.fillText('NEXORA 2K27 — OFFICIAL ENTRY PASS', 50, 88);
 
     ctx.fillStyle = '#f472b6';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('MNR UNIVERSITY • SOET • BATCH 2026–2030', 55, 132);
-
-    // Divider
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(55, 160);
-    ctx.lineTo(905, 160);
-    ctx.stroke();
-
-    // Student details
-    ctx.fillStyle = '#b7aebc';
-    ctx.font = '18px sans-serif';
-    ctx.fillText('STUDENT NAME', 55, 210);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText(cardName.textContent, 55, 258);
-
-    ctx.fillStyle = '#b7aebc';
-    ctx.font = '18px sans-serif';
-    ctx.fillText('YEAR TIER', 55, 325);
-    ctx.fillText('DEPARTMENT', 360, 325);
-    ctx.fillText('ENTRY FEE DUE', 650, 325);
-
-    ctx.fillStyle = '#22d3ee';
-    ctx.font = 'bold 32px sans-serif';
-    ctx.fillText(cardYearPill.textContent, 55, 368);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(cardBranch.textContent, 360, 368);
-    ctx.fillStyle = '#ffb800';
-    ctx.fillText(cardFee.textContent, 650, 368);
-
-    // Footer notice
-    ctx.fillStyle = 'rgba(225, 29, 72, 0.25)';
-    ctx.fillRect(55, 412, 850, 74);
-    ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 21px sans-serif';
-    ctx.fillText('22 JAN: FLASHMOB & BANNER LAUNCH   |   23 JAN: FRESHERS FIESTA', 75, 444);
-    ctx.fillStyle = '#ffb800';
-    ctx.font = '18px sans-serif';
-    ctx.fillText('ONLY PAID STUDENTS GET OFFICIAL PASSES • PAY TO SENIORS BY 13 JAN 2027', 75, 472);
+    ctx.fillText('MNR UNIVERSITY • SOET • BATCH 2026–2030', 50, 122);
 
-    const link = document.createElement('a');
-    link.download = `NEXORA-2K27-Pass-${cardName.textContent.replace(/\s+/g, '_')}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-    showToast('⬇ Downloaded your NEXORA 2K27 Pass Preview PNG!');
+    // Single-use security warning bar
+    ctx.fillStyle = '#e11d48';
+    ctx.fillRect(50, 142, 620, 42);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText('WARNING: ONLY CAN BE USED ONCE (ENCRYPTED SINGLE-USE QR)', 66, 170);
+
+    // Student Info
+    ctx.fillStyle = '#b7aebc';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('STUDENT NAME', 50, 222);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.fillText(issuedPass.name.toUpperCase(), 50, 264);
+
+    ctx.fillStyle = '#b7aebc';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('ROLL NUMBER', 50, 315);
+    ctx.fillText('DEPARTMENT', 340, 315);
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(issuedPass.rollNo.toUpperCase(), 50, 348);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(issuedPass.department.toUpperCase(), 340, 348);
+
+    ctx.fillStyle = '#b7aebc';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('YEAR TIER', 50, 400);
+    ctx.fillText('PAYMENT STATUS', 260, 400);
+    ctx.fillText('PASS FEE PRINTED', 480, 400);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(issuedPass.year.toUpperCase(), 50, 434);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.fillText(issuedPass.feesStatus, 260, 434);
+    ctx.fillStyle = '#ffb800';
+    ctx.fillText(`₹${issuedPass.feeAmount}/-`, 480, 434);
+
+    // Footer Banner
+    ctx.fillStyle = 'rgba(255, 184, 0, 0.14)';
+    ctx.fillRect(50, 468, 940, 68);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('22 JAN: FLASHMOB & BANNER LAUNCH   |   23 JAN: FRESHERS FIESTA', 70, 498);
+    ctx.fillStyle = '#ffb800';
+    ctx.font = '16px sans-serif';
+    ctx.fillText(`PASS ID: ${issuedPass.passId}   •   PAY TO YOUR RESPECTED CR'S BY 13 JAN 2027`, 70, 524);
+
+    // Draw Encrypted QR Image on right side
+    const qrImg = new Image();
+    qrImg.onload = () => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(710, 142, 280, 280);
+      ctx.drawImage(qrImg, 720, 152, 260, 260);
+      ctx.fillStyle = '#ffb800';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.fillText('SCAN ONCE AT GATE', 762, 444);
+
+      const link = document.createElement('a');
+      link.download = `NEXORA-2K27-PASS-${issuedPass.rollNo}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('⬇ Downloaded Encrypted Single-Use Entry Pass!');
+    };
+    qrImg.src = issuedPass.qrDataUrl;
   });
 
   // -------------------------------------------------------
-  // 9. PLAYABLE ARCADE MINI-GAME: FLASHMOB BEAT & EMBER RUSH
+  // 9. GATE SINGLE-USE QR SCANNER (AT THE END)
+  // -------------------------------------------------------
+  const qrVideo = document.getElementById('qrVideo');
+  const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+  const startCamScanBtn = document.getElementById('startCamScanBtn');
+  const stopCamScanBtn = document.getElementById('stopCamScanBtn');
+  const qrTokenInput = document.getElementById('qrTokenInput');
+  const scanResultCard = document.getElementById('scanResultCard');
+  const scanResultBadge = document.getElementById('scanResultBadge');
+  const scanResultHeadline = document.getElementById('scanResultHeadline');
+  const scanResultDetails = document.getElementById('scanResultDetails');
+
+  let camStream = null;
+  let camLoopId = null;
+  let lastScannedToken = '';
+  let scanCooldownUntil = 0;
+
+  function showScanResult(ok, badge, headline, details) {
+    scanResultCard.classList.remove('hidden', 'granted', 'denied');
+    scanResultCard.classList.add(ok ? 'granted' : 'denied');
+    scanResultBadge.textContent = badge;
+    scanResultHeadline.textContent = headline;
+    scanResultDetails.textContent = details;
+  }
+
+  async function verifyQrToken(token) {
+    const clean = String(token || '').trim();
+    if (!clean) return;
+    qrTokenInput.value = clean;
+    try {
+      const res = await apiJson('/api/pass/verify', {
+        method: 'POST',
+        body: JSON.stringify({ qrToken: clean }),
+      });
+      sfx.playQuestUnlock();
+      const s = res.student;
+      showScanResult(
+        true,
+        '✅ ENTRY GRANTED',
+        `${s.name.toUpperCase()} (${s.rollNo.toUpperCase()})`,
+        `${s.department} • ${s.year} • ₹${s.feeAmount}/- (${s.feesStatus}) • Scanned at ${new Date(res.scannedAt).toLocaleString()}`
+      );
+      burstParticles(window.innerWidth / 2, window.innerHeight * 0.75, 50);
+      await loadRoster();
+    } catch (err) {
+      sfx.playDenied();
+      const d = err.data || {};
+      const extra = d.scannedAt
+        ? `First scanned at: ${new Date(d.scannedAt).toLocaleString()}`
+        : '';
+      showScanResult(
+        false,
+        d.status === 'ALREADY_SCANNED' ? '🚫 ALREADY SCANNED' : '❌ ENTRY DENIED',
+        err.message,
+        extra
+      );
+    }
+  }
+
+  document.getElementById('manualVerifyForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await verifyQrToken(qrTokenInput.value);
+  });
+
+  function decodeFrameFromCanvas(canvas) {
+    if (window.jsQR) {
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = window.jsQR(imgData.data, imgData.width, imgData.height);
+      if (code && code.data) return code.data;
+    }
+    return null;
+  }
+
+  function stopCamera() {
+    cancelAnimationFrame(camLoopId);
+    if (camStream) {
+      camStream.getTracks().forEach((t) => t.stop());
+      camStream = null;
+    }
+    qrVideo.classList.add('hidden');
+    cameraPlaceholder.classList.remove('hidden');
+    stopCamScanBtn.classList.add('hidden');
+    startCamScanBtn.classList.remove('hidden');
+  }
+
+  startCamScanBtn.addEventListener('click', async () => {
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      qrVideo.srcObject = camStream;
+      await qrVideo.play();
+      qrVideo.classList.remove('hidden');
+      cameraPlaceholder.classList.add('hidden');
+      startCamScanBtn.classList.add('hidden');
+      stopCamScanBtn.classList.remove('hidden');
+
+      const offCanvas = document.createElement('canvas');
+      const detector = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+
+      const scanFrame = async () => {
+        if (!camStream) return;
+        if (qrVideo.readyState === qrVideo.HAVE_ENOUGH_DATA) {
+          let found = null;
+          if (detector) {
+            try {
+              const codes = await detector.detect(qrVideo);
+              if (codes.length) found = codes[0].rawValue;
+            } catch {}
+          }
+          if (!found) {
+            offCanvas.width = qrVideo.videoWidth;
+            offCanvas.height = qrVideo.videoHeight;
+            offCanvas.getContext('2d').drawImage(qrVideo, 0, 0);
+            found = decodeFrameFromCanvas(offCanvas);
+          }
+          if (found && (found !== lastScannedToken || Date.now() > scanCooldownUntil)) {
+            lastScannedToken = found;
+            scanCooldownUntil = Date.now() + 3000;
+            await verifyQrToken(found);
+          }
+        }
+        camLoopId = requestAnimationFrame(scanFrame);
+      };
+      camLoopId = requestAnimationFrame(scanFrame);
+    } catch (err) {
+      showToast(`📷 Camera unavailable: ${err.message}`);
+    }
+  });
+
+  stopCamScanBtn.addEventListener('click', stopCamera);
+
+  document.getElementById('qrImageInput').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const img = new Image();
+    img.onload = async () => {
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      const token = decodeFrameFromCanvas(c);
+      if (token) {
+        await verifyQrToken(token);
+      } else {
+        showToast('❌ Could not detect a QR code in that image.');
+      }
+    };
+    img.src = URL.createObjectURL(file);
+  });
+
+  // -------------------------------------------------------
+  // 10. PLAYABLE MINI-GAME: FLASHMOB BEAT & EMBER RUSH
   // -------------------------------------------------------
   const gameCanvas = document.getElementById('beatGameCanvas');
   const gCtx = gameCanvas.getContext('2d');
@@ -664,22 +1037,13 @@
 
   function spawnOrb() {
     const lane = Math.floor(Math.random() * 4);
-    orbs.push({
-      lane,
-      y: -20,
-      vy: 3.1 + Math.random() * 1.4,
-      label: ['22', '23', '🔥', '★'][lane],
-    });
+    orbs.push({ lane, y: -20, vy: 3.1 + Math.random() * 1.4, label: ['22', '23', '🔥', '★'][lane] });
   }
 
   function triggerLane(lane) {
     if (!gameRunning) return;
     const btn = laneBtns[lane];
-    if (btn) {
-      btn.classList.add('hit');
-      setTimeout(() => btn.classList.remove('hit'), 110);
-    }
-
+    if (btn) { btn.classList.add('hit'); setTimeout(() => btn.classList.remove('hit'), 110); }
     const idx = orbs.findIndex((o) => o.lane === lane && Math.abs(o.y - TARGET_Y) <= HIT_WINDOW);
     const laneW = gameCanvas.width / 4;
     const cx = lane * laneW + laneW / 2;
@@ -687,26 +1051,15 @@
     if (idx !== -1) {
       orbs.splice(idx, 1);
       combo += 1;
-      const points = 20 + Math.min(40, combo * 4);
-      score += points;
+      score += 20 + Math.min(40, combo * 4);
       sfx.playBeatNote(lane);
       for (let i = 0; i < 12; i++) {
-        gameSparks.push({
-          x: cx,
-          y: TARGET_Y,
-          vx: (Math.random() - 0.5) * 6,
-          vy: (Math.random() - 0.8) * 6,
-          life: 1,
-          color: LANE_COLORS[lane],
-        });
+        gameSparks.push({ x: cx, y: TARGET_Y, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.8) * 6, life: 1, color: LANE_COLORS[lane] });
       }
-      if (score >= 150) {
-        completeQuest('game', 'Cleared Flashmob Beat Rush (150+ pts)');
-      }
+      if (score >= 150) completeQuest('game', 'Cleared Flashmob Beat Rush (150+ pts)');
     } else {
       combo = 0;
     }
-
     scoreEl.textContent = String(score);
     comboEl.textContent = `${combo}x`;
   }
@@ -718,7 +1071,6 @@
     cancelAnimationFrame(animId);
     startGameBtn.disabled = false;
     startGameBtn.textContent = '▶ PLAY AGAIN';
-
     gCtx.fillStyle = 'rgba(7, 5, 10, 0.78)';
     gCtx.fillRect(0, 0, gameCanvas.width, gameCanvas.height);
     gCtx.fillStyle = '#ffb800';
@@ -727,30 +1079,22 @@
     gCtx.fillText(`FINAL SCORE: ${score}`, gameCanvas.width / 2, 145);
     gCtx.fillStyle = '#ffffff';
     gCtx.font = '16px Outfit, sans-serif';
-    gCtx.fillText(
-      score >= 150 ? '🔥 BEAT LEGEND! QUEST COMPLETED!' : 'Reach 150+ points to unlock Quest 4!',
-      gameCanvas.width / 2,
-      180
-    );
+    gCtx.fillText(score >= 150 ? '🔥 BEAT LEGEND! QUEST COMPLETED!' : 'Reach 150+ points to unlock Quest 4!', gameCanvas.width / 2, 180);
     gCtx.textAlign = 'left';
   }
 
   function loopGame() {
     if (!gameRunning) return;
     gCtx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
-
     const laneW = gameCanvas.width / 4;
     for (let i = 0; i < 4; i++) {
       gCtx.strokeStyle = 'rgba(255,255,255,0.08)';
       gCtx.strokeRect(i * laneW, 0, laneW, gameCanvas.height);
-
-      // Fire hit zone
       gCtx.fillStyle = 'rgba(255, 184, 0, 0.14)';
       gCtx.fillRect(i * laneW + 8, TARGET_Y - 14, laneW - 16, 28);
       gCtx.strokeStyle = LANE_COLORS[i];
       gCtx.strokeRect(i * laneW + 8, TARGET_Y - 14, laneW - 16, 28);
     }
-
     for (let i = orbs.length - 1; i >= 0; i--) {
       const o = orbs[i];
       o.y += o.vy;
@@ -771,22 +1115,17 @@
       gCtx.fillText(o.label, cx, o.y + 5);
       gCtx.textAlign = 'left';
     }
-
     for (let i = gameSparks.length - 1; i >= 0; i--) {
       const s = gameSparks[i];
       s.x += s.vx;
       s.y += s.vy;
       s.life -= 0.05;
-      if (s.life <= 0) {
-        gameSparks.splice(i, 1);
-        continue;
-      }
+      if (s.life <= 0) { gameSparks.splice(i, 1); continue; }
       gCtx.globalAlpha = s.life;
       gCtx.fillStyle = s.color;
       gCtx.fillRect(s.x - 3, s.y - 3, 6, 6);
     }
     gCtx.globalAlpha = 1;
-
     animId = requestAnimationFrame(loopGame);
   }
 
@@ -795,7 +1134,6 @@
     clearInterval(spawnTimer);
     clearInterval(clockTimer);
     cancelAnimationFrame(animId);
-
     gameRunning = true;
     score = 0;
     combo = 0;
@@ -807,7 +1145,6 @@
     timeEl.textContent = '20s';
     startGameBtn.disabled = true;
     startGameBtn.textContent = '🔥 RUSH ACTIVE';
-
     spawnOrb();
     spawnTimer = setInterval(spawnOrb, 430);
     clockTimer = setInterval(() => {
@@ -815,7 +1152,6 @@
       timeEl.textContent = `${timeLeft}s`;
       if (timeLeft <= 0) endGame();
     }, 1000);
-
     loopGame();
   });
 
@@ -836,4 +1172,62 @@
       triggerLane(lane);
     }
   });
+
+  // -------------------------------------------------------
+  // 11. BOOTSTRAP CONFIG, SESSIONS & GOOGLE SIGN-IN
+  // -------------------------------------------------------
+  async function bootstrap() {
+    try {
+      const [cfg, sess] = await Promise.all([
+        apiJson('/api/config'),
+        apiJson('/api/auth/session'),
+      ]);
+
+      syncAdminUi(Boolean(sess.admin));
+      if (sess.admin) await loadRoster();
+      if (sess.student) applyStudentSession(sess.student);
+
+      if (cfg.googleClientId) {
+        const initGoogle = () => {
+          if (!window.google?.accounts?.id) return false;
+          window.google.accounts.id.initialize({
+            client_id: cfg.googleClientId,
+            hd: 'mnruniversity.edu.in',
+            callback: async (resp) => {
+              try {
+                const res = await apiJson('/api/auth/google', {
+                  method: 'POST',
+                  body: JSON.stringify({ credential: resp.credential }),
+                });
+                applyStudentSession(res.student);
+                showToast(`✅ Google verified: ${res.student.email}`);
+              } catch (err) {
+                sfx.playDenied();
+                showToast(`❌ ${err.message}`);
+              }
+            },
+          });
+          window.google.accounts.id.renderButton(document.getElementById('googleBtnContainer'), {
+            theme: 'outline',
+            size: 'large',
+            text: 'continue_with',
+            width: 340,
+          });
+          return true;
+        };
+        if (!initGoogle()) {
+          const timer = setInterval(() => {
+            if (initGoogle()) clearInterval(timer);
+          }, 300);
+          setTimeout(() => clearInterval(timer), 6000);
+        }
+      } else {
+        document.getElementById('googleFallbackNotice').classList.remove('hidden');
+      }
+    } catch {
+      // Static fallback if opened without server
+      document.getElementById('googleFallbackNotice').classList.remove('hidden');
+    }
+  }
+  bootstrap();
 })();
