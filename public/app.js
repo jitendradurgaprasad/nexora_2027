@@ -351,8 +351,6 @@
   const adminDashboard = document.getElementById('adminDashboard');
   const rosterTableBody = document.getElementById('rosterTableBody');
   const rosterSearch = document.getElementById('rosterSearch');
-  const scannerLockedNotice = document.getElementById('scannerLockedNotice');
-  const scannerControls = document.getElementById('scannerControls');
 
   let isAdminAuthenticated = false;
   let cachedRoster = [];
@@ -362,7 +360,6 @@
   function closeAdminModalFn() { adminModal.classList.remove('open'); }
 
   adminModalBtn.addEventListener('click', openAdminModal);
-  document.getElementById('scannerOpenAdminBtn').addEventListener('click', openAdminModal);
   closeAdminModal.addEventListener('click', closeAdminModalFn);
   adminModal.addEventListener('click', (e) => {
     if (e.target === adminModal) closeAdminModalFn();
@@ -374,8 +371,6 @@
     adminModalBtn.textContent = loggedIn ? '✅ CR Admin Active' : '🔐 Admin Login';
     adminLoginForm.classList.toggle('hidden', loggedIn);
     adminDashboard.classList.toggle('hidden', !loggedIn);
-    scannerLockedNotice.classList.toggle('hidden', loggedIn);
-    scannerControls.classList.toggle('hidden', !loggedIn);
   }
 
   function renderRosterTable() {
@@ -930,158 +925,7 @@
   });
 
   // -------------------------------------------------------
-  // 9. GATE SINGLE-USE QR SCANNER (AT THE END)
-  // -------------------------------------------------------
-  const qrVideo = document.getElementById('qrVideo');
-  const cameraPlaceholder = document.getElementById('cameraPlaceholder');
-  const startCamScanBtn = document.getElementById('startCamScanBtn');
-  const stopCamScanBtn = document.getElementById('stopCamScanBtn');
-  const qrTokenInput = document.getElementById('qrTokenInput');
-  const scanResultCard = document.getElementById('scanResultCard');
-  const scanResultBadge = document.getElementById('scanResultBadge');
-  const scanResultHeadline = document.getElementById('scanResultHeadline');
-  const scanResultDetails = document.getElementById('scanResultDetails');
-
-  let camStream = null;
-  let camLoopId = null;
-  let lastScannedToken = '';
-  let scanCooldownUntil = 0;
-
-  function showScanResult(ok, badge, headline, details) {
-    scanResultCard.classList.remove('hidden', 'granted', 'denied');
-    scanResultCard.classList.add(ok ? 'granted' : 'denied');
-    scanResultBadge.textContent = badge;
-    scanResultHeadline.textContent = headline;
-    scanResultDetails.textContent = details;
-  }
-
-  async function verifyQrToken(token) {
-    const clean = String(token || '').trim();
-    if (!clean) return;
-    qrTokenInput.value = clean;
-    try {
-      const res = await apiJson('/api/pass/verify', {
-        method: 'POST',
-        body: JSON.stringify({ qrToken: clean }),
-      });
-      sfx.playQuestUnlock();
-      const s = res.student;
-      showScanResult(
-        true,
-        '✅ ENTRY GRANTED',
-        `${s.name.toUpperCase()} (${s.rollNo.toUpperCase()})`,
-        `${s.department} • ${s.year} • ₹${s.feeAmount}/- (${s.feesStatus}) • Scanned at ${new Date(res.scannedAt).toLocaleString()}`
-      );
-      burstParticles(window.innerWidth / 2, window.innerHeight * 0.75, 50);
-      await loadRoster();
-    } catch (err) {
-      sfx.playDenied();
-      const d = err.data || {};
-      const extra = d.scannedAt
-        ? `First scanned at: ${new Date(d.scannedAt).toLocaleString()}`
-        : '';
-      showScanResult(
-        false,
-        d.status === 'ALREADY_SCANNED' ? '🚫 ALREADY SCANNED' : '❌ ENTRY DENIED',
-        err.message,
-        extra
-      );
-    }
-  }
-
-  document.getElementById('manualVerifyForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await verifyQrToken(qrTokenInput.value);
-  });
-
-  function decodeFrameFromCanvas(canvas) {
-    if (window.jsQR) {
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = window.jsQR(imgData.data, imgData.width, imgData.height);
-      if (code && code.data) return code.data;
-    }
-    return null;
-  }
-
-  function stopCamera() {
-    cancelAnimationFrame(camLoopId);
-    if (camStream) {
-      camStream.getTracks().forEach((t) => t.stop());
-      camStream = null;
-    }
-    qrVideo.classList.add('hidden');
-    cameraPlaceholder.classList.remove('hidden');
-    stopCamScanBtn.classList.add('hidden');
-    startCamScanBtn.classList.remove('hidden');
-  }
-
-  startCamScanBtn.addEventListener('click', async () => {
-    try {
-      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      qrVideo.srcObject = camStream;
-      await qrVideo.play();
-      qrVideo.classList.remove('hidden');
-      cameraPlaceholder.classList.add('hidden');
-      startCamScanBtn.classList.add('hidden');
-      stopCamScanBtn.classList.remove('hidden');
-
-      const offCanvas = document.createElement('canvas');
-      const detector = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
-
-      const scanFrame = async () => {
-        if (!camStream) return;
-        if (qrVideo.readyState === qrVideo.HAVE_ENOUGH_DATA) {
-          let found = null;
-          if (detector) {
-            try {
-              const codes = await detector.detect(qrVideo);
-              if (codes.length) found = codes[0].rawValue;
-            } catch {}
-          }
-          if (!found) {
-            offCanvas.width = qrVideo.videoWidth;
-            offCanvas.height = qrVideo.videoHeight;
-            offCanvas.getContext('2d').drawImage(qrVideo, 0, 0);
-            found = decodeFrameFromCanvas(offCanvas);
-          }
-          if (found && (found !== lastScannedToken || Date.now() > scanCooldownUntil)) {
-            lastScannedToken = found;
-            scanCooldownUntil = Date.now() + 3000;
-            await verifyQrToken(found);
-          }
-        }
-        camLoopId = requestAnimationFrame(scanFrame);
-      };
-      camLoopId = requestAnimationFrame(scanFrame);
-    } catch (err) {
-      showToast(`📷 Camera unavailable: ${err.message}`);
-    }
-  });
-
-  stopCamScanBtn.addEventListener('click', stopCamera);
-
-  document.getElementById('qrImageInput').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const img = new Image();
-    img.onload = async () => {
-      const c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
-      c.getContext('2d').drawImage(img, 0, 0);
-      const token = decodeFrameFromCanvas(c);
-      if (token) {
-        await verifyQrToken(token);
-      } else {
-        showToast('❌ Could not detect a QR code in that image.');
-      }
-    };
-    img.src = URL.createObjectURL(file);
-  });
-
-  // -------------------------------------------------------
-  // 10. PLAYABLE MINI-GAME: FLASHMOB BEAT & EMBER RUSH
+  // 9. PLAYABLE MINI-GAME: FLASHMOB BEAT & EMBER RUSH
   // -------------------------------------------------------
   const gameCanvas = document.getElementById('beatGameCanvas');
   const gCtx = gameCanvas.getContext('2d');

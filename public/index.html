@@ -12,7 +12,6 @@
   />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
 </head>
 <body class="intro-active">
   <!-- Global Ambient Ember & Starfield Canvas -->
@@ -120,7 +119,6 @@
       <a href="#fees">Entry Fees</a>
       <a href="#passPortal">Get Pass</a>
       <a href="#miniGame">Beat Rush</a>
-      <a href="#gateScanner">QR Gate</a>
     </nav>
 
     <div class="hud-actions">
@@ -669,60 +667,6 @@
             <button type="button" data-lane="1">F</button>
             <button type="button" data-lane="2">J</button>
             <button type="button" data-lane="3">K</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- GATE ENTRY QR VERIFICATION SCANNER (AT THE END) -->
-    <section class="section section-reveal" id="gateScanner">
-      <div class="section-header">
-        <span class="section-kicker">CR / GATE SECURITY CHECKPOINT</span>
-        <h2>SINGLE-USE QR GATE SCANNER</h2>
-        <p>
-          Encrypted passes can only be scanned <strong>once</strong>. Once a student enters, any repeat scan immediately displays <strong>ALREADY SCANNED — ENTRY DENIED</strong>.
-        </p>
-      </div>
-
-      <div class="scanner-cabinet">
-        <div id="scannerLockedNotice" class="scanner-lock-box">
-          <p>🔐 Gate Scanner is restricted to Admin or Authorized Gate Volunteers.</p>
-          <div class="cam-btn-row">
-            <button id="scannerOpenAdminBtn" class="btn-primary small" type="button">Admin Login</button>
-            <a href="/volunteer" class="btn-secondary small">🛡 Volunteer Scanner Page →</a>
-          </div>
-        </div>
-
-        <div id="scannerControls" class="scanner-controls hidden">
-          <div class="scanner-input-grid">
-            <div class="scanner-cam-panel">
-              <video id="qrVideo" class="qr-video hidden" playsinline muted></video>
-              <div id="cameraPlaceholder" class="camera-placeholder">
-                📷 Live Camera Ready for Gate Scanning
-              </div>
-              <div class="cam-btn-row">
-                <button id="startCamScanBtn" class="btn-primary small" type="button">📷 Start Camera Scan</button>
-                <button id="stopCamScanBtn" class="btn-secondary small hidden" type="button">⏹ Stop Camera</button>
-                <label class="btn-secondary small upload-qr-label">
-                  🖼 Scan Pass Image
-                  <input type="file" id="qrImageInput" accept="image/*" hidden />
-                </label>
-              </div>
-            </div>
-
-            <form id="manualVerifyForm" class="scanner-manual-panel">
-              <label>
-                <span>Or Paste Encrypted QR Token</span>
-                <textarea id="qrTokenInput" rows="4" placeholder="NX1...."></textarea>
-              </label>
-              <button type="submit" class="btn-primary full">🛡 Verify &amp; Admit Student</button>
-            </form>
-          </div>
-
-          <div id="scanResultCard" class="scan-result-card hidden" aria-live="polite">
-            <div id="scanResultBadge" class="scan-result-badge">RESULT</div>
-            <h3 id="scanResultHeadline"></h3>
-            <p id="scanResultDetails"></p>
           </div>
         </div>
       </div>
