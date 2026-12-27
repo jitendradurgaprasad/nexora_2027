@@ -1,5 +1,5 @@
-const { OAuth2Client } = require('google-auth-library');
 const { signToken, extractRollFromMnrEmail } = require('../_lib/crypto');
+const { verifyGoogleAuth } = require('../_lib/googleVerify');
 const { setCookie, readJsonBody, sendJson } = require('../_lib/http');
 
 module.exports = async function handler(req, res) {
@@ -10,32 +10,21 @@ module.exports = async function handler(req, res) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) {
     return sendJson(res, 503, {
-      error: 'GOOGLE_CLIENT_ID is not configured on the server yet. Add it in Vercel Environment Variables or use University Email OTP login.',
+      error: 'GOOGLE_CLIENT_ID is not configured on the server yet.',
     });
   }
 
   try {
     const body = await readJsonBody(req);
-    const credential = String(body.credential || '');
-    if (!credential) {
-      return sendJson(res, 400, { error: 'Missing Google ID token.' });
-    }
+    const { email, name } = await verifyGoogleAuth(
+      { credential: body.credential, accessToken: body.accessToken },
+      clientId
+    );
 
-    const client = new OAuth2Client(clientId);
-    const ticket = await client.verifyIdToken({
-      idToken: credential,
-      audience: clientId,
-    });
-    const payload = ticket.getPayload();
-
-    if (!payload || !payload.email || !payload.email_verified) {
-      return sendJson(res, 401, { error: 'Google account email is not verified.' });
-    }
-
-    const check = extractRollFromMnrEmail(payload.email);
+    const check = extractRollFromMnrEmail(email);
     if (!check.valid) {
       return sendJson(res, 403, {
-        error: `Access denied for ${payload.email}. Only @mnruniversity.edu.in college emails are allowed.`,
+        error: `Access denied for ${email}. Please choose your @mnruniversity.edu.in college email.`,
       });
     }
 
@@ -44,7 +33,7 @@ module.exports = async function handler(req, res) {
         role: 'student',
         email: check.email,
         rollNo: check.rollNo,
-        name: payload.name || check.rollNo.toUpperCase(),
+        name: name || check.rollNo.toUpperCase(),
         provider: 'google',
       },
       24 * 3600
@@ -56,11 +45,11 @@ module.exports = async function handler(req, res) {
       student: {
         email: check.email,
         rollNo: check.rollNo,
-        name: payload.name || '',
+        name: name || '',
         provider: 'google',
       },
     });
   } catch (err) {
-    return sendJson(res, 401, { error: 'Google sign-in verification failed: ' + (err.message || 'Invalid token') });
+    return sendJson(res, 401, { error: 'Google sign-in failed: ' + (err.message || 'Invalid token') });
   }
 };

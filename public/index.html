@@ -522,13 +522,10 @@
                 Click <strong>Continue with Google</strong> and pick your college Google account (<code>@mnruniversity.edu.in</code>). All emails signed into your browser will appear; only <code>@mnruniversity.edu.in</code> accounts are permitted.
               </p>
               <div class="google-signin-wrap">
-                <div id="googleBtnContainer"></div>
-                <div id="googleFallbackNotice" class="google-fallback hidden">
-                  <button type="button" id="googleDisabledBtn" class="google-mock-btn active-google-btn">
-                    <span>G</span> Continue with Google
-                  </button>
-                  <small id="studentGoogleHelpText">Configure <code>GOOGLE_CLIENT_ID</code> in Vercel Environment Variables to enable the Google account chooser.</small>
-                </div>
+                <button type="button" id="googleSelectBtn" class="google-mock-btn active-google-btn">
+                  <span>G</span> Continue with Google (Choose Account)
+                </button>
+                <small id="studentGoogleHelpText" class="small-muted hidden"></small>
               </div>
               <div class="email-examples">
                 Examples: <code>26rbaim0001@mnruniversity.edu.in</code> (Year 1), <code>25rbaim0007@mnruniversity.edu.in</code> (Year 2), <code>24rbaim0001@mnruniversity.edu.in</code> (Year 3)

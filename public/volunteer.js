@@ -195,24 +195,30 @@
   });
 
   async function init() {
-    const fallbackWrap = document.getElementById('volGoogleFallback');
-    const triggerBtn = document.getElementById('volGoogleTriggerBtn');
+    const volGoogleBtn = document.getElementById('volGoogleSelectBtn');
     const helpText = document.getElementById('volGoogleHelpText');
+    let tokenClient = null;
 
     try {
       const [cfg, sess] = await Promise.all([apiJson('/api/config'), apiJson('/api/auth/session')]);
       applyVolunteerSession(sess.volunteer);
 
       if (cfg.googleClientId) {
-        const initGoogle = () => {
-          if (!window.google?.accounts?.id) return false;
-          window.google.accounts.id.initialize({
+        const initOAuth = () => {
+          if (!window.google?.accounts?.oauth2) return false;
+          tokenClient = window.google.accounts.oauth2.initTokenClient({
             client_id: cfg.googleClientId,
+            scope: 'openid email profile',
+            prompt: 'select_account',
             callback: async (resp) => {
+              if (resp.error) {
+                showToast(`❌ Google sign-in cancelled or failed: ${resp.error}`);
+                return;
+              }
               try {
                 const res = await apiJson('/api/auth/volunteer', {
                   method: 'POST',
-                  body: JSON.stringify({ credential: resp.credential }),
+                  body: JSON.stringify({ accessToken: resp.access_token }),
                 });
                 applyVolunteerSession(res.volunteer);
                 showToast('✅ Volunteer verified via Google! Tap Turn On Camera.');
@@ -222,29 +228,33 @@
               }
             },
           });
-          window.google.accounts.id.renderButton(document.getElementById('volGoogleBtnContainer'), {
-            theme: 'outline',
-            size: 'large',
-            text: 'continue_with',
-            width: 340,
-          });
           return true;
         };
-        if (!initGoogle()) {
+
+        if (!initOAuth()) {
           const timer = setInterval(() => {
-            if (initGoogle()) clearInterval(timer);
-          }, 300);
+            if (initOAuth()) clearInterval(timer);
+          }, 250);
           setTimeout(() => clearInterval(timer), 6000);
         }
+
+        volGoogleBtn.addEventListener('click', () => {
+          if (!tokenClient && !initOAuth()) {
+            showToast('Google Sign-In is still loading, please try again in a second.');
+            return;
+          }
+          tokenClient.requestAccessToken({ prompt: 'select_account' });
+        });
       } else {
-        fallbackWrap.classList.remove('hidden');
         helpText.textContent = 'Google OAuth requires GOOGLE_CLIENT_ID in Vercel Environment Variables.';
-        triggerBtn.addEventListener('click', () => {
+        helpText.classList.remove('hidden');
+        volGoogleBtn.addEventListener('click', () => {
           showToast('Configure GOOGLE_CLIENT_ID in Vercel Environment Variables to activate Google Sign-In.');
         });
       }
     } catch {
-      fallbackWrap.classList.remove('hidden');
+      helpText.textContent = 'Unable to load server config.';
+      helpText.classList.remove('hidden');
     }
   }
   init();

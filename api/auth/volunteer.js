@@ -1,5 +1,5 @@
-const { OAuth2Client } = require('google-auth-library');
 const { signToken } = require('../_lib/crypto');
+const { verifyGoogleAuth } = require('../_lib/googleVerify');
 const { setCookie, clearCookie, readJsonBody, sendJson } = require('../_lib/http');
 const { isAuthorizedVolunteer } = require('../_lib/store');
 
@@ -22,21 +22,10 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = await readJsonBody(req);
-    const credential = String(body.credential || '');
-    if (!credential) {
-      return sendJson(res, 400, { error: 'Missing Google credential token.' });
-    }
-
-    const client = new OAuth2Client(clientId);
-    const ticket = await client.verifyIdToken({
-      idToken: credential,
-      audience: clientId,
-    });
-    const payload = ticket.getPayload();
-    const email = String(payload?.email || '').trim().toLowerCase();
-    if (!email || !payload?.email_verified) {
-      return sendJson(res, 401, { error: 'Google email is not verified.' });
-    }
+    const { email } = await verifyGoogleAuth(
+      { credential: body.credential, accessToken: body.accessToken },
+      clientId
+    );
 
     const allowed = await isAuthorizedVolunteer(email);
     if (!allowed) {

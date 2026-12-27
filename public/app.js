@@ -1157,6 +1157,10 @@
   // 11. BOOTSTRAP CONFIG, SESSIONS & GOOGLE SIGN-IN
   // -------------------------------------------------------
   async function bootstrap() {
+    const googleBtn = document.getElementById('googleSelectBtn');
+    const googleHelp = document.getElementById('studentGoogleHelpText');
+    let tokenClient = null;
+
     try {
       const [cfg, sess] = await Promise.all([
         apiJson('/api/config'),
@@ -1168,15 +1172,21 @@
       if (sess.student) applyStudentSession(sess.student);
 
       if (cfg.googleClientId) {
-        const initGoogle = () => {
-          if (!window.google?.accounts?.id) return false;
-          window.google.accounts.id.initialize({
+        const initOAuth = () => {
+          if (!window.google?.accounts?.oauth2) return false;
+          tokenClient = window.google.accounts.oauth2.initTokenClient({
             client_id: cfg.googleClientId,
+            scope: 'openid email profile',
+            prompt: 'select_account',
             callback: async (resp) => {
+              if (resp.error) {
+                showToast(`❌ Google sign-in cancelled or failed: ${resp.error}`);
+                return;
+              }
               try {
                 const res = await apiJson('/api/auth/google', {
                   method: 'POST',
-                  body: JSON.stringify({ credential: resp.credential }),
+                  body: JSON.stringify({ accessToken: resp.access_token }),
                 });
                 applyStudentSession(res.student);
                 showToast(`✅ Google verified: ${res.student.email}`);
@@ -1186,29 +1196,33 @@
               }
             },
           });
-          window.google.accounts.id.renderButton(document.getElementById('googleBtnContainer'), {
-            theme: 'outline',
-            size: 'large',
-            text: 'continue_with',
-            width: 340,
-          });
           return true;
         };
-        if (!initGoogle()) {
+
+        if (!initOAuth()) {
           const timer = setInterval(() => {
-            if (initGoogle()) clearInterval(timer);
-          }, 300);
+            if (initOAuth()) clearInterval(timer);
+          }, 250);
           setTimeout(() => clearInterval(timer), 6000);
         }
+
+        googleBtn.addEventListener('click', () => {
+          if (!tokenClient && !initOAuth()) {
+            showToast('Google Sign-In is still loading, please try again in a second.');
+            return;
+          }
+          tokenClient.requestAccessToken({ prompt: 'select_account' });
+        });
       } else {
-        document.getElementById('googleFallbackNotice').classList.remove('hidden');
-        document.getElementById('googleDisabledBtn').addEventListener('click', () => {
-          showToast('Configure GOOGLE_CLIENT_ID in Vercel Environment Variables to enable the Google account chooser.');
+        googleHelp.textContent = 'Configure GOOGLE_CLIENT_ID in Vercel Environment Variables to enable Google Sign-In.';
+        googleHelp.classList.remove('hidden');
+        googleBtn.addEventListener('click', () => {
+          showToast('Configure GOOGLE_CLIENT_ID in Vercel Environment Variables to enable Google Sign-In.');
         });
       }
     } catch {
-      // Static fallback if opened without server
-      document.getElementById('googleFallbackNotice').classList.remove('hidden');
+      googleHelp.textContent = 'Unable to load server config.';
+      googleHelp.classList.remove('hidden');
     }
   }
   bootstrap();
