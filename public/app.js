@@ -7,82 +7,10 @@
   'use strict';
 
   // -------------------------------------------------------
-  // 1. WEB AUDIO SYNTHESIS ENGINE
+  // 1. SHARED AUDIO & BACKGROUND MUSIC ENGINE
   // -------------------------------------------------------
-  class SoundEngine {
-    constructor() {
-      this.ctx = null;
-      this.muted = false;
-    }
-
-    unlock() {
-      if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) this.ctx = new AudioCtx();
-      }
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-    }
-
-    toggleMute() {
-      this.muted = !this.muted;
-      return this.muted;
-    }
-
-    playTone(freq, duration = 0.15, type = 'sine', gainVal = 0.14, endFreq = null) {
-      if (this.muted || !this.ctx) return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      if (endFreq) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
-      }
-      gain.gain.setValueAtTime(gainVal, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
-    }
-
-    playProjectorTick() { this.playTone(950, 0.06, 'square', 0.07, 320); }
-    playCinemaRiser() {
-      if (this.muted || !this.ctx) return;
-      this.playTone(55, 2.2, 'sawtooth', 0.08, 165);
-      this.playTone(110, 2.2, 'triangle', 0.07, 330);
-    }
-    playTitleSlam() {
-      if (this.muted || !this.ctx) return;
-      this.playTone(140, 1.3, 'sine', 0.28, 32);
-      this.playTone(220, 0.85, 'sawtooth', 0.1, 110);
-      setTimeout(() => {
-        this.playTone(440, 0.45, 'triangle', 0.09);
-        this.playTone(554.37, 0.45, 'triangle', 0.08);
-        this.playTone(659.25, 0.6, 'triangle', 0.08);
-      }, 90);
-    }
-    playSparkle() {
-      this.playTone(587.33, 0.14, 'triangle', 0.11, 880);
-      setTimeout(() => this.playTone(880, 0.2, 'sine', 0.09, 1318), 70);
-    }
-    playBeatNote(lane) {
-      const notes = [261.63, 329.63, 392.0, 523.25];
-      this.playTone(notes[lane % 4], 0.16, 'triangle', 0.14);
-    }
-    playQuestUnlock() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-        setTimeout(() => this.playTone(freq, 0.22, 'triangle', 0.1), i * 75);
-      });
-    }
-    playDenied() {
-      this.playTone(190, 0.25, 'sawtooth', 0.16, 110);
-    }
-  }
-
-  const sfx = new SoundEngine();
+  const sfx = window.NexoraAudio;
+  sfx.unlock = () => sfx.unlockAndStartMusic();
 
   // -------------------------------------------------------
   // 2. AMBIENT EMBER & FIREWORK PARTICLE CANVAS
@@ -240,13 +168,6 @@
   });
   document.getElementById('closeQuestDrawer').addEventListener('click', () => {
     questDrawer.classList.remove('open');
-  });
-
-  const soundToggleBtn = document.getElementById('soundToggleBtn');
-  soundToggleBtn.addEventListener('click', () => {
-    sfx.unlock();
-    const muted = sfx.toggleMute();
-    soundToggleBtn.textContent = muted ? '🔇' : '🔊';
   });
 
   // -------------------------------------------------------
@@ -499,6 +420,46 @@
     });
   }
 
+  const excelVerifyReport = document.getElementById('excelVerifyReport');
+  const volunteerListEl = document.getElementById('volunteerList');
+
+  function renderVolunteers(list) {
+    if (!list || !list.length) {
+      volunteerListEl.innerHTML = '<span class="small-muted">No volunteer emails added yet.</span>';
+      return;
+    }
+    volunteerListEl.innerHTML = list
+      .map((v) => `
+        <span class="vol-chip">
+          <span>${v.email}</span>
+          <button type="button" data-vol-email="${v.email}" title="Revoke access">✕</button>
+        </span>
+      `)
+      .join('');
+    volunteerListEl.querySelectorAll('button[data-vol-email]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          const res = await apiJson('/api/admin/volunteers', {
+            method: 'DELETE',
+            body: JSON.stringify({ email: btn.dataset.volEmail }),
+          });
+          renderVolunteers(res.volunteers);
+          showToast(`Revoked volunteer access for ${btn.dataset.volEmail}`);
+        } catch (err) {
+          showToast(`❌ ${err.message}`);
+        }
+      });
+    });
+  }
+
+  async function loadVolunteers() {
+    if (!isAdminAuthenticated) return;
+    try {
+      const res = await apiJson('/api/admin/volunteers');
+      renderVolunteers(res.volunteers || []);
+    } catch {}
+  }
+
   async function loadRoster() {
     if (!isAdminAuthenticated) return;
     try {
@@ -510,6 +471,7 @@
       document.getElementById('statScanned').textContent = data.stats.scanned;
       document.getElementById('storageModeBadge').textContent = `DB: ${data.storageMode}`;
       renderRosterTable();
+      await loadVolunteers();
     } catch (err) {
       showToast(`❌ ${err.message}`);
     }
@@ -557,13 +519,39 @@
           method: 'POST',
           body: JSON.stringify({ fileBase64: base64 }),
         });
-        showToast(`📊 Imported ${res.imported} students (${res.paid} PAID)!`);
+        excelVerifyReport.classList.remove('hidden', 'has-errors');
+        if (res.errorCount > 0) {
+          excelVerifyReport.classList.add('has-errors');
+          excelVerifyReport.innerHTML = `
+            <strong>Cross-Verification Report:</strong> Imported <b>${res.imported}</b> verified rows; flagged <b>${res.errorCount}</b> row(s) with errors:
+            <ul>${res.errors.map((errMsg) => `<li>${errMsg}</li>`).join('')}</ul>
+          `;
+        } else {
+          excelVerifyReport.innerHTML = `✅ <strong>Cross-Verification Passed:</strong> Imported <b>${res.imported}</b> verified students (${res.paid} PAID) with matching Roll Numbers &amp; Emails.`;
+        }
+        showToast(`📊 Verified & imported ${res.imported} students (${res.errorCount || 0} errors)`);
         await loadRoster();
       } catch (err) {
         showToast(`❌ ${err.message}`);
       }
     };
     reader.readAsDataURL(file);
+  });
+
+  document.getElementById('volunteerAccessForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const email = document.getElementById('volunteerEmailInput').value.trim();
+      const res = await apiJson('/api/admin/volunteers', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      renderVolunteers(res.volunteers);
+      e.target.reset();
+      showToast(`🛡️ Granted QR scan permission to ${email}`);
+    } catch (err) {
+      showToast(`❌ ${err.message}`);
+    }
   });
 
   document.getElementById('manualStudentForm').addEventListener('submit', async (e) => {
@@ -574,17 +562,19 @@
         body: JSON.stringify({
           action: 'upsert',
           rollNo: document.getElementById('mRoll').value,
+          email: document.getElementById('mEmail').value,
           name: document.getElementById('mName').value,
           department: document.getElementById('mDept').value,
           year: document.getElementById('mYear').value,
           feesStatus: document.getElementById('mStatus').value,
         }),
       });
-      showToast('✅ Student saved to roster!');
+      showToast('✅ Student cross-verified & saved to roster!');
       e.target.reset();
       document.getElementById('mDept').value = 'SOET';
       await loadRoster();
     } catch (err) {
+      sfx.playDenied();
       showToast(`❌ ${err.message}`);
     }
   });

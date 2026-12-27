@@ -173,16 +173,13 @@
         <div class="form-row-2">
           <label>
             <span>Admin Username</span>
-            <input type="text" id="adminUsername" value="admin" required />
+            <input type="text" id="adminUsername" placeholder="admin" required />
           </label>
           <label>
-            <span>Admin Passcode</span>
-            <input type="password" id="adminPassword" placeholder="Enter Admin Passcode" required />
+            <span>Admin Password</span>
+            <input type="password" id="adminPassword" placeholder="Enter Admin Password" required />
           </label>
         </div>
-        <p class="dev-hint" id="adminSetupHint">
-          Setup note: Configure <code>ADMIN_PASSWORD</code> in Vercel Environment Variables (default local/setup passcode: <code>NEXORA-CR-2K27</code>).
-        </p>
         <button type="submit" class="btn-primary">🔓 Unlock Admin Dashboard</button>
       </form>
 
@@ -210,16 +207,31 @@
             </p>
             <div class="excel-upload-row">
               <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" />
-              <button id="uploadExcelBtn" class="btn-primary small" type="button">⬆ Upload &amp; Generate Passes</button>
+              <button id="uploadExcelBtn" class="btn-primary small" type="button">⬆ Upload &amp; Cross-Verify</button>
               <a href="/api/admin/roster?template=1" class="btn-secondary small">⬇ Sample Excel (.xlsx)</a>
             </div>
+            <div id="excelVerifyReport" class="excel-verify-report hidden"></div>
+          </div>
+
+          <!-- Volunteer Gate Scanner Access -->
+          <div class="admin-box">
+            <h4>🛡️ Volunteer Gate Scanner Access (QR Scan Only)</h4>
+            <p class="small-muted">
+              Grant scan-only access by email. Volunteers log in on the dedicated <a href="/volunteer" class="inline-link" target="_blank" rel="noopener">Volunteer Scanner Page</a> and cannot view student rosters or admin controls.
+            </p>
+            <form id="volunteerAccessForm" class="volunteer-add-row">
+              <input type="email" id="volunteerEmailInput" placeholder="Enter volunteer email to grant QR scan access..." required />
+              <button type="submit" class="btn-primary small">➕ Grant Scan Access</button>
+            </form>
+            <div id="volunteerList" class="volunteer-chip-list"></div>
           </div>
 
           <!-- Quick Add / Update Student -->
           <form id="manualStudentForm" class="admin-box">
-            <h4>➕ Quick Add / Update Student</h4>
+            <h4>➕ Quick Add / Update Student (Cross-Verified)</h4>
             <div class="manual-grid">
               <input type="text" id="mRoll" placeholder="Roll No (e.g. 26rbaim0001)" required />
+              <input type="email" id="mEmail" placeholder="Email (optional cross-check)" />
               <input type="text" id="mName" placeholder="Student Name" required />
               <input type="text" id="mDept" placeholder="Department (e.g. SOET-AIML)" value="SOET" required />
               <select id="mYear">
@@ -677,8 +689,11 @@
 
       <div class="scanner-cabinet">
         <div id="scannerLockedNotice" class="scanner-lock-box">
-          <p>🔐 Gate Scanner requires CR / Admin Login from the top bar.</p>
-          <button id="scannerOpenAdminBtn" class="btn-primary small" type="button">Open Admin Login</button>
+          <p>🔐 Gate Scanner is restricted to Admin or Authorized Gate Volunteers.</p>
+          <div class="cam-btn-row">
+            <button id="scannerOpenAdminBtn" class="btn-primary small" type="button">Admin Login</button>
+            <a href="/volunteer" class="btn-secondary small">🛡 Volunteer Scanner Page →</a>
+          </div>
         </div>
 
         <div id="scannerControls" class="scanner-controls hidden">
@@ -731,6 +746,12 @@
     </footer>
   </main>
 
+  <!-- Always-Visible Music Mute Toggle across all screens -->
+  <button id="floatingMuteBtn" class="floating-mute-btn" type="button" aria-label="Toggle Background Music">
+    🔊 Music ON
+  </button>
+
+  <script src="music.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

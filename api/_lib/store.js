@@ -21,11 +21,12 @@ function readLocalDb() {
     const dir = path.dirname(LOCAL_DB_PATH);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     if (!fs.existsSync(LOCAL_DB_PATH)) {
-      return { students: {}, passes: {}, otps: {} };
+      return { students: {}, volunteers: {}, otps: {} };
     }
-    return JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8'));
+    return { students: {}, volunteers: {}, otps: {}, ...parsed };
   } catch {
-    return { students: {}, passes: {}, otps: {} };
+    return { students: {}, volunteers: {}, otps: {} };
   }
 }
 
@@ -66,7 +67,9 @@ async function supabaseFetch(endpoint, options = {}) {
   return res.json();
 }
 
-// Unified Store Operations
+// -------------------------------------------------------
+// STUDENTS ROSTER
+// -------------------------------------------------------
 async function getAllStudents() {
   const mode = getStorageMode();
   if (mode === 'supabase') {
@@ -84,6 +87,7 @@ async function getAllStudents() {
         passId: r.pass_id,
         scanned: r.scanned,
         scannedAt: r.scanned_at,
+        scannedBy: r.scanned_by || null,
         updatedAt: r.updated_at,
       };
     }
@@ -110,6 +114,7 @@ async function saveStudentsMap(studentsMap) {
       pass_id: s.passId || null,
       scanned: Boolean(s.scanned),
       scanned_at: s.scannedAt || null,
+      scanned_by: s.scannedBy || null,
       updated_at: s.updatedAt || new Date().toISOString(),
     }));
     if (rows.length > 0) {
@@ -147,8 +152,7 @@ async function upsertStudent(student) {
   return student;
 }
 
-// Atomic single-use scan check & lock
-async function claimPassScan(rollNo, passId) {
+async function claimPassScan(rollNo, passId, scannerId = 'gate') {
   const mode = getStorageMode();
   const nowIso = new Date().toISOString();
 
@@ -172,12 +176,11 @@ async function claimPassScan(rollNo, passId) {
         },
       };
     }
-    // Conditional atomic update: only update if scanned=false
     const updated = await supabaseFetch(
       `nexora_students?roll_no=eq.${encodeURIComponent(rollNo)}&scanned=eq.false`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ scanned: true, scanned_at: nowIso }),
+        body: JSON.stringify({ scanned: true, scanned_at: nowIso, scanned_by: scannerId }),
       }
     );
     if (!updated || updated.length === 0) {
@@ -202,7 +205,6 @@ async function claimPassScan(rollNo, passId) {
   }
 
   if (mode === 'upstash-kv') {
-    // Atomic lock key in Redis: SET nexora:scan:<passId> <timestamp> NX
     const student = await getStudent(rollNo);
     if (!student) return { outcome: 'NOT_FOUND' };
     if (student.passId && student.passId !== passId) return { outcome: 'PASS_MISMATCH' };
@@ -219,11 +221,11 @@ async function claimPassScan(rollNo, passId) {
     }
     student.scanned = true;
     student.scannedAt = nowIso;
+    student.scannedBy = scannerId;
     await upsertStudent(student);
     return { outcome: 'GRANTED', scannedAt: nowIso, student };
   }
 
-  // Local / ephemeral JSON store
   const db = readLocalDb();
   const student = db.students?.[rollNo];
   if (!student) return { outcome: 'NOT_FOUND' };
@@ -234,38 +236,84 @@ async function claimPassScan(rollNo, passId) {
   }
   student.scanned = true;
   student.scannedAt = nowIso;
+  student.scannedBy = scannerId;
   db.students[rollNo] = student;
   writeLocalDb(db);
   return { outcome: 'GRANTED', scannedAt: nowIso, student };
 }
 
-async function saveOtp(email, codeHash, expiresAt) {
+// -------------------------------------------------------
+// VOLUNTEER SCANNER PERMISSIONS
+// -------------------------------------------------------
+async function getVolunteers() {
   const mode = getStorageMode();
-  const record = { codeHash, expiresAt };
+  if (mode === 'supabase') {
+    const rows = await supabaseFetch('nexora_volunteers?select=*&order=created_at.desc');
+    return rows.map((r) => ({ email: r.email, addedBy: r.added_by, createdAt: r.created_at }));
+  }
   if (mode === 'upstash-kv') {
-    await kvCommand(['SET', `nexora:otp:${email}`, JSON.stringify(record), 'EX', '600']);
+    const data = await kvCommand(['GET', 'nexora:volunteers']);
+    const map = data.result ? JSON.parse(data.result) : {};
+    return Object.values(map);
+  }
+  const db = readLocalDb();
+  return Object.values(db.volunteers || {});
+}
+
+async function isAuthorizedVolunteer(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return false;
+  const list = await getVolunteers();
+  return list.some((v) => v.email === clean);
+}
+
+async function addVolunteer(email, addedBy = 'admin') {
+  const clean = String(email || '').trim().toLowerCase();
+  const record = { email: clean, addedBy, createdAt: new Date().toISOString() };
+  const mode = getStorageMode();
+  if (mode === 'supabase') {
+    await supabaseFetch('nexora_volunteers?on_conflict=email', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ email: clean, added_by: addedBy, created_at: record.createdAt }]),
+    });
+    return record;
+  }
+  if (mode === 'upstash-kv') {
+    const data = await kvCommand(['GET', 'nexora:volunteers']);
+    const map = data.result ? JSON.parse(data.result) : {};
+    map[clean] = record;
+    await kvCommand(['SET', 'nexora:volunteers', JSON.stringify(map)]);
+    return record;
+  }
+  const db = readLocalDb();
+  db.volunteers = db.volunteers || {};
+  db.volunteers[clean] = record;
+  writeLocalDb(db);
+  return record;
+}
+
+async function removeVolunteer(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  const mode = getStorageMode();
+  if (mode === 'supabase') {
+    await supabaseFetch(`nexora_volunteers?email=eq.${encodeURIComponent(clean)}`, {
+      method: 'DELETE',
+    });
+    return;
+  }
+  if (mode === 'upstash-kv') {
+    const data = await kvCommand(['GET', 'nexora:volunteers']);
+    const map = data.result ? JSON.parse(data.result) : {};
+    delete map[clean];
+    await kvCommand(['SET', 'nexora:volunteers', JSON.stringify(map)]);
     return;
   }
   const db = readLocalDb();
-  db.otps = db.otps || {};
-  db.otps[email] = record;
-  writeLocalDb(db);
-}
-
-async function getAndDeleteOtp(email) {
-  const mode = getStorageMode();
-  if (mode === 'upstash-kv') {
-    const res = await kvCommand(['GET', `nexora:otp:${email}`]);
-    if (res.result) await kvCommand(['DEL', `nexora:otp:${email}`]);
-    return res.result ? JSON.parse(res.result) : null;
-  }
-  const db = readLocalDb();
-  const rec = db.otps?.[email] || null;
-  if (rec) {
-    delete db.otps[email];
+  if (db.volunteers) {
+    delete db.volunteers[clean];
     writeLocalDb(db);
   }
-  return rec;
 }
 
 module.exports = {
@@ -275,6 +323,8 @@ module.exports = {
   getStudent,
   upsertStudent,
   claimPassScan,
-  saveOtp,
-  getAndDeleteOtp,
+  getVolunteers,
+  isAuthorizedVolunteer,
+  addVolunteer,
+  removeVolunteer,
 };

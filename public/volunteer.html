@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXORA 2K27 | Gate Volunteer QR Scanner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@600;800;900&family=Outfit:wght@300;400;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+</head>
+<body>
+  <header class="game-hud">
+    <div class="hud-left">
+      <img src="assets/nexora-crest.jpg" alt="NEXORA Crest" class="hud-logo" />
+      <div class="hud-brand">
+        <span class="hud-title">NEXORA 2K27 • VOLUNTEER GATE</span>
+        <span class="hud-sub">SINGLE-USE QR VERIFICATION PORTAL</span>
+      </div>
+    </div>
+    <div class="hud-actions">
+      <a href="/" class="hud-btn">← Main Fest Site</a>
+      <button id="volLogoutBtn" class="hud-btn hidden" type="button">Log out</button>
+    </div>
+  </header>
+
+  <main class="section volunteer-page-main">
+    <div class="section-header">
+      <span class="section-kicker">AUTHORIZED GATE CHECKPOINT</span>
+      <h2>VOLUNTEER QR SCANNER</h2>
+      <p>
+        Volunteer access is strictly limited to scanning entry passes. No student roster, email list, or admin controls are accessible here.
+      </p>
+    </div>
+
+    <!-- Volunteer Login Box -->
+    <div id="volLoginBox" class="scanner-cabinet volunteer-login-box">
+      <h3>🛡 VOLUNTEER SIGN IN</h3>
+      <p class="small-muted">
+        Sign in with the exact email address authorized by the Admin. Unauthorized accounts are blocked.
+      </p>
+
+      <div id="volGoogleBtnContainer" class="google-signin-wrap"></div>
+      <div id="volGoogleFallback" class="google-fallback hidden">
+        <button type="button" class="google-mock-btn" disabled>
+          <span>G</span> Continue with Google (Authorized Volunteer)
+        </button>
+      </div>
+
+      <div class="or-divider"><span>OR VERIFY AUTHORIZED EMAIL</span></div>
+
+      <form id="volEmailForm" class="otp-form">
+        <label>
+          <span>Authorized Volunteer Email</span>
+          <input type="email" id="volEmailInput" placeholder="e.g. volunteer@mnruniversity.edu.in" required />
+        </label>
+        <button type="submit" class="btn-primary full">✉ Verify Volunteer Access</button>
+      </form>
+
+      <form id="volOtpForm" class="otp-form hidden">
+        <p id="volOtpNotice" class="otp-notice"></p>
+        <label>
+          <span>Enter 6-Digit Verification Code</span>
+          <input type="text" id="volOtpInput" maxlength="6" placeholder="123456" required />
+        </label>
+        <button type="submit" class="btn-primary full">🔓 Open Volunteer Scanner</button>
+      </form>
+    </div>
+
+    <!-- Volunteer Scanner Workspace -->
+    <div id="volScannerBox" class="scanner-cabinet hidden">
+      <div class="vol-status-bar">
+        <span class="verified-pill">✔ GATE VOLUNTEER ACTIVE</span>
+        <span id="volSignedEmail" class="small-muted"></span>
+      </div>
+
+      <div class="scanner-input-grid">
+        <div class="scanner-cam-panel">
+          <video id="qrVideo" class="qr-video hidden" playsinline muted></video>
+          <div id="cameraPlaceholder" class="camera-placeholder">
+            📷 Tap Start Camera to scan student entry QR
+          </div>
+          <div class="cam-btn-row">
+            <button id="startCamScanBtn" class="btn-primary small" type="button">📷 Start Camera Scan</button>
+            <button id="stopCamScanBtn" class="btn-secondary small hidden" type="button">⏹ Stop Camera</button>
+            <label class="btn-secondary small upload-qr-label">
+              🖼 Scan Pass Image
+              <input type="file" id="qrImageInput" accept="image/*" hidden />
+            </label>
+          </div>
+        </div>
+
+        <form id="manualVerifyForm" class="scanner-manual-panel">
+          <label>
+            <span>Or Paste Encrypted QR Token</span>
+            <textarea id="qrTokenInput" rows="4" placeholder="NX1...."></textarea>
+          </label>
+          <button type="submit" class="btn-primary full">🛡 Verify &amp; Mark Entered</button>
+        </form>
+      </div>
+
+      <div id="scanResultCard" class="scan-result-card hidden" aria-live="polite">
+        <div id="scanResultBadge" class="scan-result-badge">RESULT</div>
+        <h3 id="scanResultHeadline"></h3>
+        <p id="scanResultDetails"></p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Always-Visible Music Mute Toggle -->
+  <button id="floatingMuteBtn" class="floating-mute-btn" type="button" aria-label="Toggle Background Music">
+    🔊 Music ON
+  </button>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="music.js"></script>
+  <script src="volunteer.js"></script>
+</body>
+</html>

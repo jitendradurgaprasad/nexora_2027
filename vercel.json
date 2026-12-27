@@ -3,6 +3,9 @@
   "framework": null,
   "buildCommand": "",
   "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/volunteer", "destination": "/volunteer.html" }
+  ],
   "headers": [
     {
       "source": "/api/(.*)",

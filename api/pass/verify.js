@@ -1,6 +1,6 @@
 const { decryptQrPayload, normalizeRollNo } = require('../_lib/crypto');
 const { getSession, readJsonBody, sendJson } = require('../_lib/http');
-const { claimPassScan } = require('../_lib/store');
+const { claimPassScan, isAuthorizedVolunteer } = require('../_lib/store');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -8,9 +8,17 @@ module.exports = async function handler(req, res) {
   }
 
   const admin = getSession(req, 'nexora_admin');
-  if (!admin || admin.role !== 'admin') {
+  const volunteer = getSession(req, 'nexora_volunteer');
+  const isAdmin = Boolean(admin && admin.role === 'admin');
+  let isVolunteer = false;
+
+  if (!isAdmin && volunteer && volunteer.role === 'volunteer') {
+    isVolunteer = await isAuthorizedVolunteer(volunteer.email);
+  }
+
+  if (!isAdmin && !isVolunteer) {
     return sendJson(res, 401, {
-      error: 'Gate Scanner locked! Please log in via the CR / Admin Login at the top of the page to verify passes.',
+      error: 'Gate Scanner locked! Sign in as Admin or an authorized Gate Volunteer to scan QR passes.',
     });
   }
 
@@ -29,7 +37,8 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const result = await claimPassScan(normalizeRollNo(decrypted.r), decrypted.pid);
+    const scannerId = isAdmin ? `admin:${admin.username}` : `volunteer:${volunteer.email}`;
+    const result = await claimPassScan(normalizeRollNo(decrypted.r), decrypted.pid, scannerId);
 
     if (result.outcome === 'NOT_FOUND' || result.outcome === 'PASS_MISMATCH') {
       return sendJson(res, 404, {
@@ -45,12 +54,24 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    // Minimal payload for volunteers (no roster/email exposure)
+    const minimalStudent = result.student
+      ? {
+          name: result.student.name,
+          year: result.student.year,
+          department: result.student.department,
+          feesStatus: result.student.feesStatus,
+          feeAmount: result.student.feeAmount,
+          ...(isAdmin ? { rollNo: result.student.rollNo } : {}),
+        }
+      : null;
+
     if (result.outcome === 'ALREADY_SCANNED') {
       return sendJson(res, 409, {
         status: 'ALREADY_SCANNED',
         message: 'ALREADY SCANNED — ENTRY DENIED (PASS CAN ONLY BE USED ONCE)',
         scannedAt: result.scannedAt,
-        student: result.student || null,
+        student: minimalStudent,
       });
     }
 
@@ -58,7 +79,7 @@ module.exports = async function handler(req, res) {
       status: 'GRANTED',
       message: 'ENTRY GRANTED — WELCOME TO NEXORA 2K27!',
       scannedAt: result.scannedAt,
-      student: result.student,
+      student: minimalStudent,
     });
   } catch (err) {
     return sendJson(res, 500, { error: err.message || 'Verification failed.' });

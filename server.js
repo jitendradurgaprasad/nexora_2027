@@ -21,15 +21,18 @@ const API_ROUTES = {
   '/api/config': './api/config.js',
   '/api/admin/login': './api/admin/login.js',
   '/api/admin/roster': './api/admin/roster.js',
+  '/api/admin/volunteers': './api/admin/volunteers.js',
   '/api/auth/google': './api/auth/google.js',
   '/api/auth/email': './api/auth/email.js',
+  '/api/auth/volunteer': './api/auth/volunteer.js',
   '/api/auth/session': './api/auth/session.js',
   '/api/pass/issue': './api/pass/issue.js',
   '/api/pass/verify': './api/pass/verify.js',
 };
 
 const server = http.createServer(async (req, res) => {
-  const urlPath = (req.url || '/').split('?')[0];
+  let urlPath = (req.url || '/').split('?')[0];
+  if (urlPath === '/volunteer') urlPath = '/volunteer.html';
 
   if (API_ROUTES[urlPath]) {
     try {

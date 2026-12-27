@@ -11,6 +11,7 @@ create table if not exists public.nexora_students (
   pass_id text unique,
   scanned boolean not null default false,
   scanned_at timestamptz,
+  scanned_by text,
   updated_at timestamptz not null default now()
 );
 
@@ -18,3 +19,12 @@ create index if not exists idx_nexora_students_fees_status on public.nexora_stud
 
 alter table public.nexora_students enable row level security;
 revoke all on table public.nexora_students from anon, authenticated;
+
+create table if not exists public.nexora_volunteers (
+  email text primary key,
+  added_by text not null default 'admin',
+  created_at timestamptz not null default now()
+);
+
+alter table public.nexora_volunteers enable row level security;
+revoke all on table public.nexora_volunteers from anon, authenticated;

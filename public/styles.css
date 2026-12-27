@@ -2286,3 +2286,112 @@ main {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =========================================================
+   FLOATING ALWAYS-VISIBLE MUSIC MUTE & VOLUNTEER UI
+========================================================= */
+.floating-mute-btn {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 1.25rem;
+  z-index: 10050;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: rgba(12, 8, 20, 0.92);
+  color: var(--gold);
+  font-family: var(--font-cyber);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+  transition: transform 0.2s, border-color 0.2s, color 0.2s;
+}
+.floating-mute-btn:hover { transform: scale(1.05); }
+.floating-mute-btn.muted {
+  border-color: #f43f5e;
+  color: #fda4af;
+}
+
+.inline-link { color: var(--cyan); text-decoration: underline; }
+
+.excel-verify-report {
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+.excel-verify-report.has-errors {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.55);
+}
+.excel-verify-report ul {
+  margin-top: 0.5rem;
+  padding-left: 1.2rem;
+  color: #fda4af;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.volunteer-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.volunteer-add-row input {
+  flex: 1;
+  min-width: 220px;
+  background: rgba(6, 4, 11, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  padding: 0.65rem 0.9rem;
+  color: #fff;
+}
+
+.volunteer-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.vol-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(34, 211, 238, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  font-size: 0.8rem;
+}
+.vol-chip button {
+  background: none;
+  border: none;
+  color: #fda4af;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.volunteer-page-main {
+  padding-top: 2.5rem;
+  padding-bottom: 5rem;
+}
+.volunteer-login-box {
+  max-width: 520px;
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+.vol-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
