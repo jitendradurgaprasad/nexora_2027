@@ -122,9 +122,9 @@
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 115) {
+        if (dist < 62) {
           const lifeB = Math.max(0, 1 - (now - b.createdAt) / THREAD_TTL_MS);
-          const alpha = Math.min(lifeA, lifeB) * (1 - dist / 115) * 0.65;
+          const alpha = Math.min(lifeA, lifeB) * (1 - dist / 62) * 0.72;
           if (alpha > 0.01) {
             emberCtx.beginPath();
             emberCtx.moveTo(a.x, a.y);
@@ -135,7 +135,7 @@
               b.y
             );
             emberCtx.strokeStyle = `hsla(${a.hue}, 100%, 68%, ${alpha})`;
-            emberCtx.lineWidth = 1.1;
+            emberCtx.lineWidth = 1.15;
             emberCtx.stroke();
           }
         }
@@ -143,13 +143,13 @@
 
       if (now - lastCursorMoveAt < THREAD_TTL_MS) {
         const dCursor = Math.hypot(lastCursorX - a.x, lastCursorY - a.y);
-        if (dCursor < 130) {
-          const alpha = lifeA * (1 - dCursor / 130) * 0.72;
+        if (dCursor < 52) {
+          const alpha = lifeA * (1 - dCursor / 52) * 0.8;
           emberCtx.beginPath();
           emberCtx.moveTo(a.x, a.y);
           emberCtx.lineTo(lastCursorX, lastCursorY);
-          emberCtx.strokeStyle = `hsla(42, 100%, 72%, ${alpha})`;
-          emberCtx.lineWidth = 1.25;
+          emberCtx.strokeStyle = `hsla(42, 100%, 74%, ${alpha})`;
+          emberCtx.lineWidth = 1.3;
           emberCtx.stroke();
         }
       }
@@ -193,9 +193,17 @@
 
   const cursorGlow = document.getElementById('cursorGlow');
   const SPARKLE_COLORS = ['#ffb800', '#ffffff', '#ff5500', '#22d3ee', '#f472b6'];
-  window.addEventListener('pointermove', (e) => {
-    const x = e.clientX;
-    const y = e.clientY;
+
+  function isMainFrontPageActive() {
+    if (document.body.classList.contains('intro-active')) return false;
+    const modal = document.getElementById('adminModal');
+    if (modal && modal.classList.contains('open')) return false;
+    return true;
+  }
+
+  function spawnPointerWeb(x, y, forceBurst = false) {
+    if (!isMainFrontPageActive()) return;
+
     if (cursorGlow) {
       cursorGlow.style.left = `${x}px`;
       cursorGlow.style.top = `${y}px`;
@@ -207,33 +215,58 @@
     lastCursorY = y;
     lastCursorMoveAt = now;
 
-    if (dist >= 6) {
+    if (!forceBurst && dist < 5) return;
+
+    // ~1cm (~38px radius) web spread around pointer/finger
+    const radius = 38;
+    const nodeCount = forceBurst ? 4 : 2;
+    for (let n = 0; n < nodeCount; n++) {
+      const angle = Math.random() * Math.PI * 2;
+      const r = (0.35 + Math.random() * 0.65) * radius;
       threadNodes.push({
-        x: x + (Math.random() - 0.5) * 14,
-        y: y + (Math.random() - 0.5) * 14,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: (Math.random() - 0.5) * 0.45,
-        curve: (Math.random() - 0.5) * 18,
+        x: x + Math.cos(angle) * r,
+        y: y + Math.sin(angle) * r,
+        vx: Math.cos(angle) * 0.35,
+        vy: Math.sin(angle) * 0.35,
+        curve: (Math.random() - 0.5) * 12,
         hue: [38, 15, 190, 335][Math.floor(Math.random() * 4)],
         createdAt: now,
       });
-      if (threadNodes.length > 72) threadNodes.shift();
-
-      for (let k = 0; k < 2; k++) {
-        cursorSparkles.push({
-          x: x + (Math.random() - 0.5) * 20,
-          y: y + (Math.random() - 0.5) * 20,
-          vx: (Math.random() - 0.5) * 0.75,
-          vy: (Math.random() - 0.5) * 0.75 - 0.2,
-          size: Math.random() * 5 + 3.5,
-          color: SPARKLE_COLORS[Math.floor(Math.random() * SPARKLE_COLORS.length)],
-          phase: Math.random() * Math.PI * 2,
-          createdAt: now,
-        });
-      }
-      if (cursorSparkles.length > 96) cursorSparkles.splice(0, cursorSparkles.length - 96);
     }
+    if (threadNodes.length > 84) threadNodes.splice(0, threadNodes.length - 84);
+
+    const sparkleCount = forceBurst ? 3 : 2;
+    for (let k = 0; k < sparkleCount; k++) {
+      const angle = Math.random() * Math.PI * 2;
+      const r = Math.random() * radius;
+      cursorSparkles.push({
+        x: x + Math.cos(angle) * r,
+        y: y + Math.sin(angle) * r,
+        vx: Math.cos(angle) * 0.45,
+        vy: Math.sin(angle) * 0.45 - 0.15,
+        size: Math.random() * 4.5 + 3.2,
+        color: SPARKLE_COLORS[Math.floor(Math.random() * SPARKLE_COLORS.length)],
+        phase: Math.random() * Math.PI * 2,
+        createdAt: now,
+      });
+    }
+    if (cursorSparkles.length > 110) cursorSparkles.splice(0, cursorSparkles.length - 110);
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    spawnPointerWeb(e.clientX, e.clientY, false);
   });
+
+  window.addEventListener('touchstart', (e) => {
+    const t = e.touches && e.touches[0];
+    if (t) spawnPointerWeb(t.clientX, t.clientY, true);
+  }, { passive: true });
+
+  window.addEventListener('touchmove', (e) => {
+    const t = e.touches && e.touches[0];
+    if (t) spawnPointerWeb(t.clientX, t.clientY, true);
+  }, { passive: true });
 
   // -------------------------------------------------------
   // 3. GAMIFIED QUEST & XP STATE
