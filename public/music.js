@@ -67,7 +67,7 @@
       const floatBtn = document.getElementById('floatingMuteBtn');
       const hudBtn = document.getElementById('soundToggleBtn');
       if (floatBtn) {
-        floatBtn.textContent = this.muted ? '🔇 Music Muted' : '🔊 Music ON';
+        floatBtn.textContent = this.muted ? '🔇' : '🔊';
         floatBtn.classList.toggle('muted', this.muted);
       }
       if (hudBtn) {
