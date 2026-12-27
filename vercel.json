@@ -4,7 +4,9 @@
   "buildCommand": "",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/volunteer", "destination": "/volunteer.html" }
+    { "source": "/volunteer", "destination": "/volunteer.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" }
   ],
   "headers": [
     {

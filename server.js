@@ -33,6 +33,8 @@ const API_ROUTES = {
 const server = http.createServer(async (req, res) => {
   let urlPath = (req.url || '/').split('?')[0];
   if (urlPath === '/volunteer') urlPath = '/volunteer.html';
+  if (urlPath === '/privacy') urlPath = '/privacy.html';
+  if (urlPath === '/terms') urlPath = '/terms.html';
 
   if (API_ROUTES[urlPath]) {
     try {
