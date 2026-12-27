@@ -10,6 +10,8 @@ const { getSession, readJsonBody, sendJson } = require('../_lib/http');
 const {
   getAllStudents,
   saveStudentsMap,
+  deleteStudent,
+  clearRoster,
   getUploadedSheets,
   saveUploadedSheet,
   getStorageMode,
@@ -132,6 +134,18 @@ module.exports = async function handler(req, res) {
       existing.updatedAt = new Date().toISOString();
       await saveStudentsMap(map);
       return sendJson(res, 200, { ok: true, student: existing });
+    }
+
+    if (body.action === 'deleteStudent' && body.rollNo) {
+      const roll = normalizeRollNo(body.rollNo);
+      if (!map[roll]) return sendJson(res, 404, { error: 'Student not found in roster.' });
+      await deleteStudent(roll);
+      return sendJson(res, 200, { ok: true, deletedRollNo: roll });
+    }
+
+    if (body.action === 'clearRoster') {
+      await clearRoster();
+      return sendJson(res, 200, { ok: true });
     }
 
     if (body.action === 'upsert') {

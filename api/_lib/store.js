@@ -197,6 +197,49 @@ async function upsertStudent(student) {
   return student;
 }
 
+async function deleteStudent(rollNo) {
+  const clean = String(rollNo || '').trim().toLowerCase();
+  const mode = getStorageMode();
+  if (mode === 'supabase-edge') {
+    await edgeCall('deleteStudent', { rollNo: clean });
+    return;
+  }
+  if (mode === 'supabase') {
+    await supabaseFetch(`nexora_students?roll_no=eq.${encodeURIComponent(clean)}`, { method: 'DELETE' });
+    return;
+  }
+  if (mode === 'upstash-kv') {
+    const map = await getAllStudents();
+    delete map[clean];
+    await saveStudentsMap(map);
+    return;
+  }
+  const db = readLocalDb();
+  if (db.students) {
+    delete db.students[clean];
+    writeLocalDb(db);
+  }
+}
+
+async function clearRoster() {
+  const mode = getStorageMode();
+  if (mode === 'supabase-edge') {
+    await edgeCall('clearRoster');
+    return;
+  }
+  if (mode === 'supabase') {
+    await supabaseFetch('nexora_students?roll_no=neq.__never__', { method: 'DELETE' });
+    return;
+  }
+  if (mode === 'upstash-kv') {
+    await kvCommand(['SET', 'nexora:students', '{}']);
+    return;
+  }
+  const db = readLocalDb();
+  db.students = {};
+  writeLocalDb(db);
+}
+
 async function claimPassScan(rollNo, passId, scannerId = 'gate') {
   const mode = getStorageMode();
   const nowIso = new Date().toISOString();
@@ -439,6 +482,8 @@ module.exports = {
   saveStudentsMap,
   getStudent,
   upsertStudent,
+  deleteStudent,
+  clearRoster,
   claimPassScan,
   getUploadedSheets,
   saveUploadedSheet,

@@ -8,6 +8,20 @@
   const volLogoutBtn = document.getElementById('volLogoutBtn');
   const toastContainer = document.getElementById('toastContainer');
 
+  const qrVideo = document.getElementById('qrVideo');
+  const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+  const toggleCameraBtn = document.getElementById('toggleCameraBtn');
+  const scanResultCard = document.getElementById('scanResultCard');
+  const scanResultBadge = document.getElementById('scanResultBadge');
+  const scanResultHeadline = document.getElementById('scanResultHeadline');
+  const scanResultDetails = document.getElementById('scanResultDetails');
+  const scanCountdownText = document.getElementById('scanCountdownText');
+
+  let camStream = null;
+  let camLoopId = null;
+  let scannerPaused = false;
+  let pauseCountdownTimer = null;
+
   function showToast(msg) {
     const el = document.createElement('div');
     el.className = 'toast';
@@ -47,34 +61,39 @@
     showToast('Signed out of Volunteer Scanner.');
   });
 
-  // QR Scanning Logic
-  const qrVideo = document.getElementById('qrVideo');
-  const cameraPlaceholder = document.getElementById('cameraPlaceholder');
-  const startCamScanBtn = document.getElementById('startCamScanBtn');
-  const stopCamScanBtn = document.getElementById('stopCamScanBtn');
-  const qrTokenInput = document.getElementById('qrTokenInput');
-  const scanResultCard = document.getElementById('scanResultCard');
-  const scanResultBadge = document.getElementById('scanResultBadge');
-  const scanResultHeadline = document.getElementById('scanResultHeadline');
-  const scanResultDetails = document.getElementById('scanResultDetails');
+  function pauseAndShowResult(ok, badge, headline, details, holdMs) {
+    scannerPaused = true;
+    clearInterval(pauseCountdownTimer);
 
-  let camStream = null;
-  let camLoopId = null;
-  let lastToken = '';
-  let cooldownUntil = 0;
-
-  function showScanResult(ok, badge, headline, details) {
     scanResultCard.classList.remove('hidden', 'granted', 'denied');
     scanResultCard.classList.add(ok ? 'granted' : 'denied');
     scanResultBadge.textContent = badge;
     scanResultHeadline.textContent = headline;
     scanResultDetails.textContent = details;
+
+    let remainingSec = Math.ceil(holdMs / 1000);
+    scanCountdownText.textContent = `Scanner paused — next scan ready in ${remainingSec}s...`;
+    pauseCountdownTimer = setInterval(() => {
+      remainingSec -= 1;
+      if (remainingSec > 0) {
+        scanCountdownText.textContent = `Scanner paused — next scan ready in ${remainingSec}s...`;
+      } else {
+        clearInterval(pauseCountdownTimer);
+      }
+    }, 1000);
+
+    setTimeout(() => {
+      clearInterval(pauseCountdownTimer);
+      scanResultCard.classList.add('hidden');
+      scannerPaused = false;
+    }, holdMs);
   }
 
   async function verifyQrToken(token) {
     const clean = String(token || '').trim();
-    if (!clean) return;
-    qrTokenInput.value = clean;
+    if (!clean || scannerPaused) return;
+    scannerPaused = true; // lock immediately while API verifies
+
     try {
       const res = await apiJson('/api/pass/verify', {
         method: 'POST',
@@ -82,24 +101,27 @@
       });
       sfx.playQuestUnlock();
       const s = res.student;
-      showScanResult(
+      // Approved screen held for 3 full seconds with scanner paused
+      pauseAndShowResult(
         true,
-        '✅ ENTRY GRANTED',
+        '✅ PASS APPROVED — ENTRY GRANTED',
         `${s.name.toUpperCase()} — ${s.year}`,
-        `${s.department} • ₹${s.feeAmount}/- (${s.feesStatus}) • Marked Scanned at ${new Date(res.scannedAt).toLocaleString()}`
+        `${s.department} • ₹${s.feeAmount}/- (${s.feesStatus})`,
+        3000
       );
     } catch (err) {
       sfx.playDenied();
       const d = err.data || {};
       const extra = d.scannedAt ? `Already scanned at: ${new Date(d.scannedAt).toLocaleString()}` : '';
-      showScanResult(false, d.status === 'ALREADY_SCANNED' ? '🚫 ALREADY SCANNED' : '❌ ENTRY DENIED', err.message, extra);
+      pauseAndShowResult(
+        false,
+        d.status === 'ALREADY_SCANNED' ? '🚫 ALREADY SCANNED' : '❌ ENTRY DENIED',
+        err.message,
+        extra,
+        3000
+      );
     }
   }
-
-  document.getElementById('manualVerifyForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await verifyQrToken(qrTokenInput.value);
-  });
 
   function decodeFrameFromCanvas(canvas) {
     if (window.jsQR) {
@@ -113,32 +135,35 @@
 
   function stopCamera() {
     cancelAnimationFrame(camLoopId);
+    clearInterval(pauseCountdownTimer);
+    scannerPaused = false;
+    scanResultCard.classList.add('hidden');
     if (camStream) {
       camStream.getTracks().forEach((t) => t.stop());
       camStream = null;
     }
     qrVideo.classList.add('hidden');
     cameraPlaceholder.classList.remove('hidden');
-    stopCamScanBtn.classList.add('hidden');
-    startCamScanBtn.classList.remove('hidden');
+    toggleCameraBtn.textContent = '📷 Turn On Camera';
+    toggleCameraBtn.classList.remove('danger-btn');
   }
 
-  startCamScanBtn.addEventListener('click', async () => {
+  async function startCamera() {
     try {
       camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
       qrVideo.srcObject = camStream;
       await qrVideo.play();
       qrVideo.classList.remove('hidden');
       cameraPlaceholder.classList.add('hidden');
-      startCamScanBtn.classList.add('hidden');
-      stopCamScanBtn.classList.remove('hidden');
+      toggleCameraBtn.textContent = '⏹ Turn Off Camera';
+      toggleCameraBtn.classList.add('danger-btn');
 
       const offCanvas = document.createElement('canvas');
       const detector = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
 
       const scanFrame = async () => {
         if (!camStream) return;
-        if (qrVideo.readyState === qrVideo.HAVE_ENOUGH_DATA) {
+        if (!scannerPaused && qrVideo.readyState === qrVideo.HAVE_ENOUGH_DATA) {
           let found = null;
           if (detector) {
             try {
@@ -152,9 +177,7 @@
             offCanvas.getContext('2d').drawImage(qrVideo, 0, 0);
             found = decodeFrameFromCanvas(offCanvas);
           }
-          if (found && (found !== lastToken || Date.now() > cooldownUntil)) {
-            lastToken = found;
-            cooldownUntil = Date.now() + 3000;
+          if (found) {
             await verifyQrToken(found);
           }
         }
@@ -164,24 +187,11 @@
     } catch (err) {
       showToast(`📷 Camera unavailable: ${err.message}`);
     }
-  });
+  }
 
-  stopCamScanBtn.addEventListener('click', stopCamera);
-
-  document.getElementById('qrImageInput').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const img = new Image();
-    img.onload = async () => {
-      const c = document.createElement('canvas');
-      c.width = img.width;
-      c.height = img.height;
-      c.getContext('2d').drawImage(img, 0, 0);
-      const token = decodeFrameFromCanvas(c);
-      if (token) await verifyQrToken(token);
-      else showToast('❌ Could not detect a QR code in that image.');
-    };
-    img.src = URL.createObjectURL(file);
+  toggleCameraBtn.addEventListener('click', () => {
+    if (camStream) stopCamera();
+    else startCamera();
   });
 
   async function init() {
@@ -205,7 +215,7 @@
                   body: JSON.stringify({ credential: resp.credential }),
                 });
                 applyVolunteerSession(res.volunteer);
-                showToast('✅ Volunteer verified via Google!');
+                showToast('✅ Volunteer verified via Google! Tap Turn On Camera.');
               } catch (err) {
                 sfx.playDenied();
                 showToast(`❌ ${err.message}`);

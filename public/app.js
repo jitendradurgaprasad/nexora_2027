@@ -407,9 +407,13 @@
           <td>${dlBadge}</td>
           <td>${s.scanned ? '<span class="badge-scanned">SCANNED</span>' : 'NOT SCANNED'}</td>
           <td>
-            <button class="btn-secondary small toggle-fee-btn" data-roll="${s.rollNo}" type="button">
-              ${s.feesStatus === 'PAID' ? 'Mark Unpaid' : 'Mark Paid'}
-            </button>
+            <div class="row-actions">
+              <button class="btn-secondary small toggle-fee-btn" data-roll="${s.rollNo}" type="button">
+                ${s.feesStatus === 'PAID' ? 'Unpaid' : 'Paid'}
+              </button>
+              <button class="btn-secondary small edit-stu-btn" data-roll="${s.rollNo}" type="button">✏ Edit</button>
+              <button class="btn-secondary small danger-btn del-stu-btn" data-roll="${s.rollNo}" type="button">🗑 Remove</button>
+            </div>
           </td>
         </tr>
       `;
@@ -430,7 +434,53 @@
         }
       });
     });
+
+    rosterTableBody.querySelectorAll('.edit-stu-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const stu = cachedRoster.find((x) => x.rollNo === btn.dataset.roll);
+        if (!stu) return;
+        document.getElementById('mRoll').value = stu.rollNo;
+        document.getElementById('mEmail').value = stu.email;
+        document.getElementById('mYear').value = stu.year;
+        document.getElementById('mName').value = stu.name;
+        document.getElementById('mDept').value = stu.department;
+        document.getElementById('mStatus').value = stu.feesStatus === 'PAID' ? 'PAID' : 'UNPAID';
+        document.getElementById('manualStudentForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        showToast(`✏ Editing ${stu.rollNo} — click Save Student to update.`);
+      });
+    });
+
+    rosterTableBody.querySelectorAll('.del-stu-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const roll = btn.dataset.roll;
+        if (!confirm(`Remove student ${roll} from the database?`)) return;
+        try {
+          await apiJson('/api/admin/roster', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'deleteStudent', rollNo: roll }),
+          });
+          showToast(`🗑 Removed ${roll} from live roster`);
+          await loadRoster();
+        } catch (err) {
+          showToast(`❌ ${err.message}`);
+        }
+      });
+    });
   }
+
+  document.getElementById('clearRosterBtn').addEventListener('click', async () => {
+    if (!confirm('Clear ALL students from the live student roster? This cannot be undone.')) return;
+    try {
+      await apiJson('/api/admin/roster', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'clearRoster' }),
+      });
+      showToast('🗑 Cleared all students from live roster.');
+      await loadRoster();
+    } catch (err) {
+      showToast(`❌ ${err.message}`);
+    }
+  });
 
   const excelVerifyReport = document.getElementById('excelVerifyReport');
   const volunteerListEl = document.getElementById('volunteerList');
