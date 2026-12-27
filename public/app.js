@@ -61,24 +61,58 @@
     }
   }
 
-  function drawStarSparkle(ctx, x, y, size, color, alpha) {
+  function drawRagingFlame(ctx, sp, age, life) {
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(x, y);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    for (let i = 0; i < 4; i++) {
-      const angle = (i * Math.PI) / 2;
-      const ox = Math.cos(angle) * size;
-      const oy = Math.sin(angle) * size;
-      const ix = Math.cos(angle + Math.PI / 4) * (size * 0.28);
-      const iy = Math.sin(angle + Math.PI / 4) * (size * 0.28);
-      if (i === 0) ctx.moveTo(ox, oy);
-      else ctx.lineTo(ox, oy);
-      ctx.lineTo(ix, iy);
+    ctx.globalCompositeOperation = 'lighter';
+
+    if (sp.isEmber) {
+      ctx.globalAlpha = life * 0.95;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.size * (0.5 + 0.5 * life), 0, Math.PI * 2);
+      ctx.fillStyle = life > 0.55 ? '#fffbeb' : '#ff6b00';
+      ctx.fill();
+      ctx.restore();
+      return;
     }
+
+    const flicker = Math.sin(age * 0.028 + sp.phase);
+    const w = sp.size * (0.45 + 0.55 * life);
+    const h = w * sp.stretch * (0.9 + 0.18 * flicker);
+    const tipDrift = flicker * w * 0.42;
+
+    ctx.translate(sp.x, sp.y);
+    ctx.rotate(sp.tilt + flicker * 0.12);
+    ctx.globalAlpha = Math.min(1, life * 1.15);
+
+    // Outer raging orange-red flame tongue
+    const outerGrad = ctx.createRadialGradient(0, -h * 0.25, w * 0.1, 0, -h * 0.35, h * 0.85);
+    outerGrad.addColorStop(0, 'rgba(255, 210, 60, 0.95)');
+    outerGrad.addColorStop(0.38, 'rgba(255, 94, 0, 0.88)');
+    outerGrad.addColorStop(0.75, 'rgba(220, 38, 38, 0.52)');
+    outerGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
+
+    ctx.fillStyle = outerGrad;
+    ctx.beginPath();
+    ctx.moveTo(tipDrift, -h);
+    ctx.bezierCurveTo(w * 0.95, -h * 0.52, w * 0.9, w * 0.35, 0, w * 0.45);
+    ctx.bezierCurveTo(-w * 0.9, w * 0.35, -w * 0.95, -h * 0.52, tipDrift, -h);
     ctx.closePath();
     ctx.fill();
+
+    // Hot white-gold inner core while fresh
+    if (life > 0.22) {
+      ctx.globalAlpha = (life - 0.22) * 1.1;
+      const cw = w * 0.48;
+      const ch = h * 0.55;
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath();
+      ctx.moveTo(tipDrift * 0.5, -ch);
+      ctx.bezierCurveTo(cw * 0.85, -ch * 0.45, cw * 0.8, cw * 0.3, 0, cw * 0.36);
+      ctx.bezierCurveTo(-cw * 0.8, cw * 0.3, -cw * 0.85, -ch * 0.45, tipDrift * 0.5, -ch);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -155,19 +189,21 @@
       }
     }
 
-    // Cursor Star Sparkles (vanish completely after 2 seconds)
+    // Cursor Raging Fire Flames (vanish within 2 seconds)
     for (let i = cursorSparkles.length - 1; i >= 0; i--) {
       const sp = cursorSparkles[i];
       const age = now - sp.createdAt;
-      if (age >= THREAD_TTL_MS) {
+      const ttl = sp.ttl || THREAD_TTL_MS;
+      if (age >= ttl) {
         cursorSparkles.splice(i, 1);
         continue;
       }
+      sp.vx += Math.sin(age * 0.02 + sp.phase) * 0.035;
       sp.x += sp.vx;
       sp.y += sp.vy;
-      const life = Math.max(0, 1 - age / THREAD_TTL_MS);
-      const twinkle = 0.65 + 0.35 * Math.sin(age * 0.018 + sp.phase);
-      drawStarSparkle(emberCtx, sp.x, sp.y, sp.size * (0.4 + 0.6 * life), sp.color, life * twinkle);
+      sp.vy *= 0.992;
+      const life = Math.max(0, 1 - age / ttl);
+      drawRagingFlame(emberCtx, sp, age, life);
     }
 
     for (let i = bursts.length - 1; i >= 0; i--) {
@@ -235,22 +271,26 @@
     }
     if (threadNodes.length > 84) threadNodes.splice(0, threadNodes.length - 84);
 
-    const sparkleCount = forceBurst ? 3 : 2;
-    for (let k = 0; k < sparkleCount; k++) {
+    const flameCount = forceBurst ? 6 : 4;
+    for (let k = 0; k < flameCount; k++) {
       const angle = Math.random() * Math.PI * 2;
-      const r = Math.random() * radius;
+      const r = Math.random() * radius * 0.85;
+      const isEmber = k === flameCount - 1 && Math.random() > 0.35;
       cursorSparkles.push({
         x: x + Math.cos(angle) * r,
         y: y + Math.sin(angle) * r,
-        vx: Math.cos(angle) * 0.45,
-        vy: Math.sin(angle) * 0.45 - 0.15,
-        size: Math.random() * 4.5 + 3.2,
-        color: SPARKLE_COLORS[Math.floor(Math.random() * SPARKLE_COLORS.length)],
+        vx: (Math.random() - 0.5) * (isEmber ? 1.8 : 0.9),
+        vy: isEmber ? -(Math.random() * 2.4 + 1.6) : -(Math.random() * 1.5 + 0.95),
+        size: isEmber ? Math.random() * 2.2 + 1.4 : Math.random() * 7 + 8,
+        stretch: Math.random() * 0.8 + 1.75,
+        tilt: (Math.random() - 0.5) * 0.32,
+        isEmber,
+        ttl: isEmber ? 900 + Math.random() * 700 : 650 + Math.random() * 650,
         phase: Math.random() * Math.PI * 2,
         createdAt: now,
       });
     }
-    if (cursorSparkles.length > 110) cursorSparkles.splice(0, cursorSparkles.length - 110);
+    if (cursorSparkles.length > 150) cursorSparkles.splice(0, cursorSparkles.length - 150);
   }
 
   window.addEventListener('pointermove', (e) => {
