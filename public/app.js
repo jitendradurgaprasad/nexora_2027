@@ -753,7 +753,7 @@
   const cardPassId = document.getElementById('cardPassId');
   const cardStatus = document.getElementById('cardStatus');
   const livePassCard = document.getElementById('livePassCard');
-  const downloadOfficialPassBtn = document.getElementById('downloadOfficialPassBtn');
+  const unlockPassBtn = document.getElementById('unlockPassBtn');
   const redownloadBox = document.getElementById('redownloadBox');
   const redownloadWarningText = document.getElementById('redownloadWarningText');
   const requestRedownloadBtn = document.getElementById('requestRedownloadBtn');
@@ -800,7 +800,6 @@
     await apiJson('/api/auth/session', { method: 'DELETE' }).catch(() => {});
     applyStudentSession(null);
     issuedPass = null;
-    downloadOfficialPassBtn.disabled = true;
     cardQrImg.classList.add('hidden');
     cardQrPlaceholder.classList.remove('hidden');
     showToast('Signed out of Student Account.');
@@ -819,18 +818,111 @@
     cardQrImg.classList.remove('hidden');
     cardQrPlaceholder.classList.add('hidden');
     cardPassId.textContent = `ID: ${pass.passId}`;
-    cardStatus.textContent = pass.scanned ? 'ALREADY SCANNED' : 'ONLY CAN BE USED ONCE';
+    cardStatus.textContent = pass.scanned ? 'ALREADY SCANNED' : 'DOWNLOADED • ONLY CAN BE USED ONCE';
 
     livePassCard.classList.remove('forged');
     void livePassCard.offsetWidth;
     livePassCard.classList.add('forged');
-    downloadOfficialPassBtn.disabled = false;
+  }
+
+  function autoDownloadPassPng(pass) {
+    if (!pass) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1040;
+    canvas.height = 580;
+    const ctx = canvas.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 1040, 580);
+    grad.addColorStop(0, '#12071d');
+    grad.addColorStop(0.55, '#2b0917');
+    grad.addColorStop(1, '#090612');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1040, 580);
+
+    ctx.strokeStyle = '#ffb800';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(18, 18, 1004, 544);
+
+    ctx.fillStyle = '#ffb800';
+    ctx.font = 'bold 52px Impact, sans-serif';
+    ctx.fillText('NEXORA 2K27 — OFFICIAL ENTRY PASS', 50, 88);
+
+    ctx.fillStyle = '#f472b6';
+    ctx.font = 'bold 21px sans-serif';
+    ctx.fillText('MNR UNIVERSITY • SOET • BATCH 2026–2030', 50, 122);
+
+    ctx.fillStyle = '#e11d48';
+    ctx.fillRect(50, 142, 620, 42);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 19px sans-serif';
+    ctx.fillText('WARNING: ONLY CAN BE USED ONCE (ENCRYPTED SINGLE-USE QR)', 66, 170);
+
+    ctx.fillStyle = '#b7aebc';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('STUDENT NAME', 50, 222);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.fillText(pass.name.toUpperCase(), 50, 264);
+
+    ctx.fillStyle = '#b7aebc';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('ROLL NUMBER', 50, 315);
+    ctx.fillText('DEPARTMENT', 340, 315);
+    ctx.fillStyle = '#22d3ee';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText(pass.rollNo.toUpperCase(), 50, 348);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(pass.department.toUpperCase(), 340, 348);
+
+    ctx.fillStyle = '#b7aebc';
+    ctx.font = '16px sans-serif';
+    ctx.fillText('YEAR TIER', 50, 400);
+    ctx.fillText('PAYMENT STATUS', 260, 400);
+    ctx.fillText('PASS FEE PRINTED', 480, 400);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText((pass.yearLabel || `Year ${pass.year}`).toUpperCase(), 50, 434);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.fillText(pass.feesStatus, 260, 434);
+    ctx.fillStyle = '#ffb800';
+    ctx.fillText(`₹${pass.feeAmount}/-`, 480, 434);
+
+    ctx.fillStyle = 'rgba(255, 184, 0, 0.14)';
+    ctx.fillRect(50, 468, 940, 68);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('22 JAN: FLASHMOB & BANNER LAUNCH   |   23 JAN: FRESHERS FIESTA', 70, 498);
+    ctx.fillStyle = '#ffb800';
+    ctx.font = '16px sans-serif';
+    ctx.fillText(`PASS ID: ${pass.passId}   •   PAY TO YOUR RESPECTED CR'S BY 13 JAN 2027`, 70, 524);
+
+    const qrImg = new Image();
+    qrImg.onload = () => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(710, 142, 280, 280);
+      ctx.drawImage(qrImg, 720, 152, 260, 260);
+      ctx.fillStyle = '#ffb800';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.fillText('SCAN ONCE AT GATE', 762, 444);
+
+      const link = document.createElement('a');
+      link.download = `NEXORA-2K27-PASS-${pass.rollNo}.png`;
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast('⬇ Pass generated and downloaded automatically!');
+    };
+    qrImg.src = pass.qrDataUrl;
   }
 
   document.getElementById('claimPassForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     sfx.unlock();
     redownloadBox.classList.add('hidden');
+    unlockPassBtn.disabled = true;
+    unlockPassBtn.textContent = '⏳ Generating & Downloading...';
+
     try {
       const res = await apiJson('/api/pass/issue', {
         method: 'POST',
@@ -840,11 +932,11 @@
         }),
       });
       renderIssuedPass(res.pass);
-      downloadOfficialPassBtn.textContent = '⬇ Download Official Entry Pass (PNG)';
+      autoDownloadPassPng(res.pass);
       sfx.playTitleSlam();
       const rect = livePassCard.getBoundingClientRect();
       burstParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, 65);
-      completeQuest('pass', 'Unlocked Encrypted Single-Use Entry Pass');
+      completeQuest('pass', 'Generated & Downloaded Single-Use Entry Pass');
     } catch (err) {
       sfx.playDenied();
       const d = err.data || {};
@@ -858,6 +950,9 @@
           : '📩 Request Admin to Download Again';
       }
       showToast(`❌ ${err.message}`);
+    } finally {
+      unlockPassBtn.disabled = false;
+      unlockPassBtn.textContent = '🎟️ Generate & Download Entry Pass';
     }
   });
 
@@ -875,103 +970,6 @@
       sfx.playDenied();
       showToast(`❌ ${err.message}`);
     }
-  });
-
-  downloadOfficialPassBtn.addEventListener('click', () => {
-    if (!issuedPass) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 1040;
-    canvas.height = 580;
-    const ctx = canvas.getContext('2d');
-
-    const grad = ctx.createLinearGradient(0, 0, 1040, 580);
-    grad.addColorStop(0, '#12071d');
-    grad.addColorStop(0.55, '#2b0917');
-    grad.addColorStop(1, '#090612');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1040, 580);
-
-    ctx.strokeStyle = '#ffb800';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(18, 18, 1004, 544);
-
-    // Header
-    ctx.fillStyle = '#ffb800';
-    ctx.font = 'bold 52px Impact, sans-serif';
-    ctx.fillText('NEXORA 2K27 — OFFICIAL ENTRY PASS', 50, 88);
-
-    ctx.fillStyle = '#f472b6';
-    ctx.font = 'bold 21px sans-serif';
-    ctx.fillText('MNR UNIVERSITY • SOET • BATCH 2026–2030', 50, 122);
-
-    // Single-use security warning bar
-    ctx.fillStyle = '#e11d48';
-    ctx.fillRect(50, 142, 620, 42);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 19px sans-serif';
-    ctx.fillText('WARNING: ONLY CAN BE USED ONCE (ENCRYPTED SINGLE-USE QR)', 66, 170);
-
-    // Student Info
-    ctx.fillStyle = '#b7aebc';
-    ctx.font = '16px sans-serif';
-    ctx.fillText('STUDENT NAME', 50, 222);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 36px sans-serif';
-    ctx.fillText(issuedPass.name.toUpperCase(), 50, 264);
-
-    ctx.fillStyle = '#b7aebc';
-    ctx.font = '16px sans-serif';
-    ctx.fillText('ROLL NUMBER', 50, 315);
-    ctx.fillText('DEPARTMENT', 340, 315);
-    ctx.fillStyle = '#22d3ee';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(issuedPass.rollNo.toUpperCase(), 50, 348);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(issuedPass.department.toUpperCase(), 340, 348);
-
-    ctx.fillStyle = '#b7aebc';
-    ctx.font = '16px sans-serif';
-    ctx.fillText('YEAR TIER', 50, 400);
-    ctx.fillText('PAYMENT STATUS', 260, 400);
-    ctx.fillText('PASS FEE PRINTED', 480, 400);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText((issuedPass.yearLabel || `Year ${issuedPass.year}`).toUpperCase(), 50, 434);
-    ctx.fillStyle = '#6ee7b7';
-    ctx.fillText(issuedPass.feesStatus, 260, 434);
-    ctx.fillStyle = '#ffb800';
-    ctx.fillText(`₹${issuedPass.feeAmount}/-`, 480, 434);
-
-    // Footer Banner
-    ctx.fillStyle = 'rgba(255, 184, 0, 0.14)';
-    ctx.fillRect(50, 468, 940, 68);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('22 JAN: FLASHMOB & BANNER LAUNCH   |   23 JAN: FRESHERS FIESTA', 70, 498);
-    ctx.fillStyle = '#ffb800';
-    ctx.font = '16px sans-serif';
-    ctx.fillText(`PASS ID: ${issuedPass.passId}   •   PAY TO YOUR RESPECTED CR'S BY 13 JAN 2027`, 70, 524);
-
-    // Draw Encrypted QR Image on right side
-    const qrImg = new Image();
-    qrImg.onload = () => {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(710, 142, 280, 280);
-      ctx.drawImage(qrImg, 720, 152, 260, 260);
-      ctx.fillStyle = '#ffb800';
-      ctx.font = 'bold 15px sans-serif';
-      ctx.fillText('SCAN ONCE AT GATE', 762, 444);
-
-      const link = document.createElement('a');
-      link.download = `NEXORA-2K27-PASS-${issuedPass.rollNo}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-      downloadOfficialPassBtn.disabled = true;
-      downloadOfficialPassBtn.textContent = '✔ Pass Downloaded (Request Admin to Re-Download)';
-      cardStatus.textContent = 'DOWNLOADED • LOCKED';
-      showToast('⬇ Downloaded Encrypted Single-Use Entry Pass!');
-    };
-    qrImg.src = issuedPass.qrDataUrl;
   });
 
   // -------------------------------------------------------
