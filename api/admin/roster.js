@@ -89,6 +89,7 @@ module.exports = async function handler(req, res) {
       paid: list.filter((s) => s.feesStatus === 'PAID').length,
       unpaid: list.filter((s) => s.feesStatus !== 'PAID').length,
       scanned: list.filter((s) => s.scanned).length,
+      pendingRedownloads: list.filter((s) => s.redownloadStatus === 'PENDING').length,
     };
     return sendJson(res, 200, { students: list, stats, storageMode: getStorageMode() });
   }
@@ -106,6 +107,16 @@ module.exports = async function handler(req, res) {
       const existing = map[roll];
       if (!existing) return sendJson(res, 404, { error: 'Student not found in roster.' });
       existing.feesStatus = existing.feesStatus === 'PAID' ? 'UNPAID' : 'PAID';
+      existing.updatedAt = new Date().toISOString();
+      await saveStudentsMap(map);
+      return sendJson(res, 200, { ok: true, student: existing });
+    }
+
+    if ((body.action === 'approveRedownload' || body.action === 'rejectRedownload') && body.rollNo) {
+      const roll = normalizeRollNo(body.rollNo);
+      const existing = map[roll];
+      if (!existing) return sendJson(res, 404, { error: 'Student not found in roster.' });
+      existing.redownloadStatus = body.action === 'approveRedownload' ? 'APPROVED' : 'REJECTED';
       existing.updatedAt = new Date().toISOString();
       await saveStudentsMap(map);
       return sendJson(res, 200, { ok: true, student: existing });
@@ -154,6 +165,10 @@ module.exports = async function handler(req, res) {
         feesStatus,
         feeAmount: feeForYear(year),
         passId: prev.passId || null,
+        passDownloaded: Boolean(prev.passDownloaded),
+        passDownloadedAt: prev.passDownloadedAt || null,
+        redownloadStatus: prev.redownloadStatus || 'NONE',
+        redownloadRequestedAt: prev.redownloadRequestedAt || null,
         scanned: Boolean(prev.scanned),
         scannedAt: prev.scannedAt || null,
         scannedBy: prev.scannedBy || null,
@@ -249,6 +264,10 @@ module.exports = async function handler(req, res) {
         feesStatus,
         feeAmount: feeForYear(year),
         passId: prev.passId || null,
+        passDownloaded: Boolean(prev.passDownloaded),
+        passDownloadedAt: prev.passDownloadedAt || null,
+        redownloadStatus: prev.redownloadStatus || 'NONE',
+        redownloadRequestedAt: prev.redownloadRequestedAt || null,
         scanned: Boolean(prev.scanned),
         scannedAt: prev.scannedAt || null,
         scannedBy: prev.scannedBy || null,

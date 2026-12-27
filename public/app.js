@@ -383,17 +383,25 @@
       (s) => !query || s.rollNo.includes(query) || s.name.toLowerCase().includes(query) || s.department.toLowerCase().includes(query)
     );
     if (!filtered.length) {
-      rosterTableBody.innerHTML = '<tr><td colspan="7" class="empty-cell">No matching students found.</td></tr>';
+      rosterTableBody.innerHTML = '<tr><td colspan="8" class="empty-cell">No matching students found.</td></tr>';
       return;
     }
     rosterTableBody.innerHTML = filtered
-      .map((s) => `
+      .map((s) => {
+        let dlBadge = 'NOT DOWNLOADED';
+        if (s.passDownloaded) {
+          if (s.redownloadStatus === 'PENDING') dlBadge = '<span class="badge-unpaid">REQ PENDING</span>';
+          else if (s.redownloadStatus === 'APPROVED') dlBadge = '<span class="badge-scanned">RE-DL APPROVED</span>';
+          else dlBadge = '<span class="badge-paid">DOWNLOADED</span>';
+        }
+        return `
         <tr>
           <td><code>${s.rollNo}</code></td>
           <td>${s.name}</td>
           <td>${s.department}</td>
           <td>${s.year} (₹${s.feeAmount}/-)</td>
           <td><span class="${s.feesStatus === 'PAID' ? 'badge-paid' : 'badge-unpaid'}">${s.feesStatus}</span></td>
+          <td>${dlBadge}</td>
           <td>${s.scanned ? '<span class="badge-scanned">SCANNED</span>' : 'NOT SCANNED'}</td>
           <td>
             <button class="btn-secondary small toggle-fee-btn" data-roll="${s.rollNo}" type="button">
@@ -401,7 +409,8 @@
             </button>
           </td>
         </tr>
-      `)
+      `;
+      })
       .join('');
 
     rosterTableBody.querySelectorAll('.toggle-fee-btn').forEach((btn) => {
@@ -460,6 +469,59 @@
     } catch {}
   }
 
+  const redownloadRequestsList = document.getElementById('redownloadRequestsList');
+
+  function renderRedownloadRequests(students) {
+    const pending = (students || []).filter((s) => s.redownloadStatus === 'PENDING');
+    if (!pending.length) {
+      redownloadRequestsList.innerHTML = '<span class="small-muted">No pending re-download requests.</span>';
+      return;
+    }
+    redownloadRequestsList.innerHTML = pending
+      .map((s) => `
+        <div class="redownload-req-row">
+          <div>
+            <strong>${s.name}</strong> (<code>${s.rollNo}</code> • ${s.year} • ${s.department})
+          </div>
+          <div class="redownload-req-actions">
+            <button class="btn-primary small approve-dl-btn" data-roll="${s.rollNo}" type="button">✔ Approve Re-Download</button>
+            <button class="btn-secondary small reject-dl-btn" data-roll="${s.rollNo}" type="button">✕ Decline</button>
+          </div>
+        </div>
+      `)
+      .join('');
+
+    redownloadRequestsList.querySelectorAll('.approve-dl-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await apiJson('/api/admin/roster', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'approveRedownload', rollNo: btn.dataset.roll }),
+          });
+          showToast(`✅ Approved one-time re-download for ${btn.dataset.roll}`);
+          await loadRoster();
+        } catch (err) {
+          showToast(`❌ ${err.message}`);
+        }
+      });
+    });
+
+    redownloadRequestsList.querySelectorAll('.reject-dl-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await apiJson('/api/admin/roster', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'rejectRedownload', rollNo: btn.dataset.roll }),
+          });
+          showToast(`Declined re-download for ${btn.dataset.roll}`);
+          await loadRoster();
+        } catch (err) {
+          showToast(`❌ ${err.message}`);
+        }
+      });
+    });
+  }
+
   async function loadRoster() {
     if (!isAdminAuthenticated) return;
     try {
@@ -469,8 +531,10 @@
       document.getElementById('statPaid').textContent = data.stats.paid;
       document.getElementById('statUnpaid').textContent = data.stats.unpaid;
       document.getElementById('statScanned').textContent = data.stats.scanned;
+      document.getElementById('statRedownloads').textContent = data.stats.pendingRedownloads || 0;
       document.getElementById('storageModeBadge').textContent = `DB: ${data.storageMode}`;
       renderRosterTable();
+      renderRedownloadRequests(cachedRoster);
       await loadVolunteers();
     } catch (err) {
       showToast(`❌ ${err.message}`);
@@ -607,6 +671,9 @@
   const cardStatus = document.getElementById('cardStatus');
   const livePassCard = document.getElementById('livePassCard');
   const downloadOfficialPassBtn = document.getElementById('downloadOfficialPassBtn');
+  const redownloadBox = document.getElementById('redownloadBox');
+  const redownloadWarningText = document.getElementById('redownloadWarningText');
+  const requestRedownloadBtn = document.getElementById('requestRedownloadBtn');
 
   let issuedPass = null;
 
@@ -718,6 +785,7 @@
   document.getElementById('claimPassForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     sfx.unlock();
+    redownloadBox.classList.add('hidden');
     try {
       const res = await apiJson('/api/pass/issue', {
         method: 'POST',
@@ -727,10 +795,37 @@
         }),
       });
       renderIssuedPass(res.pass);
+      downloadOfficialPassBtn.textContent = '⬇ Download Official Entry Pass (PNG)';
       sfx.playTitleSlam();
       const rect = livePassCard.getBoundingClientRect();
       burstParticles(rect.left + rect.width / 2, rect.top + rect.height / 2, 65);
       completeQuest('pass', 'Unlocked Encrypted Single-Use Entry Pass');
+    } catch (err) {
+      sfx.playDenied();
+      const d = err.data || {};
+      if (['ALREADY_DOWNLOADED', 'REDOWNLOAD_PENDING', 'REDOWNLOAD_REJECTED'].includes(d.code)) {
+        redownloadBox.classList.remove('hidden');
+        redownloadWarningText.textContent = err.message;
+        const isPending = d.code === 'REDOWNLOAD_PENDING';
+        requestRedownloadBtn.disabled = isPending;
+        requestRedownloadBtn.textContent = isPending
+          ? '⏳ Re-Download Request Pending Admin Approval'
+          : '📩 Request Admin to Download Again';
+      }
+      showToast(`❌ ${err.message}`);
+    }
+  });
+
+  requestRedownloadBtn.addEventListener('click', async () => {
+    try {
+      const res = await apiJson('/api/pass/request-redownload', {
+        method: 'POST',
+        body: JSON.stringify({ rollNo: claimRollNo.value.trim() }),
+      });
+      redownloadWarningText.textContent = res.message;
+      requestRedownloadBtn.disabled = true;
+      requestRedownloadBtn.textContent = '⏳ Re-Download Request Pending Admin Approval';
+      showToast('📩 Re-download request sent to Admin!');
     } catch (err) {
       sfx.playDenied();
       showToast(`❌ ${err.message}`);
@@ -826,6 +921,9 @@
       link.download = `NEXORA-2K27-PASS-${issuedPass.rollNo}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
+      downloadOfficialPassBtn.disabled = true;
+      downloadOfficialPassBtn.textContent = '✔ Pass Downloaded (Request Admin to Re-Download)';
+      cardStatus.textContent = 'DOWNLOADED • LOCKED';
       showToast('⬇ Downloaded Encrypted Single-Use Entry Pass!');
     };
     qrImg.src = issuedPass.qrDataUrl;

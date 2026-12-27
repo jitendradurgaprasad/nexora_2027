@@ -2395,3 +2395,42 @@ main {
   align-items: center;
   margin-bottom: 1rem;
 }
+
+
+/* Single-Download Lock & Re-Download Approval UI */
+.stat-chip.pending-dl { border: 1px solid #f59e0b; color: #fcd34d; }
+
+.redownload-alert-box {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid #f59e0b;
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  display: grid;
+  gap: 0.7rem;
+  color: #fde68a;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.redownload-req-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.redownload-req-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  font-size: 0.85rem;
+}
+
+.redownload-req-actions {
+  display: flex;
+  gap: 0.5rem;
+}

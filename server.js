@@ -27,6 +27,7 @@ const API_ROUTES = {
   '/api/auth/volunteer': './api/auth/volunteer.js',
   '/api/auth/session': './api/auth/session.js',
   '/api/pass/issue': './api/pass/issue.js',
+  '/api/pass/request-redownload': './api/pass/request-redownload.js',
   '/api/pass/verify': './api/pass/verify.js',
 };
 

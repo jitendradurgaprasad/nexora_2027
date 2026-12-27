@@ -30,7 +30,6 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 400, { error: 'Please enter your Roll No.' });
     }
 
-    // Strict identity match: Roll No MUST match the prefix before @ in their MNR email
     if (requestedRoll !== normalizeRollNo(session.rollNo)) {
       return sendJson(res, 403, {
         error: `Roll No mismatch! You signed in as ${session.email} (Roll No: ${session.rollNo}). You can only download your own pass.`,
@@ -56,12 +55,48 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Assign persistent unique passId per paid student
+    if (record.scanned) {
+      return sendJson(res, 409, {
+        code: 'ALREADY_SCANNED',
+        error: 'This entry pass has already been scanned at the gate and cannot be downloaded again.',
+      });
+    }
+
+    // Single-download lock: block 2nd download unless Admin explicitly approved re-download
+    const redownloadStatus = record.redownloadStatus || 'NONE';
+    if (record.passDownloaded && redownloadStatus !== 'APPROVED') {
+      const code =
+        redownloadStatus === 'PENDING'
+          ? 'REDOWNLOAD_PENDING'
+          : redownloadStatus === 'REJECTED'
+          ? 'REDOWNLOAD_REJECTED'
+          : 'ALREADY_DOWNLOADED';
+
+      const msg =
+        redownloadStatus === 'PENDING'
+          ? 'WARNING: Pass already downloaded. Your re-download request is pending Admin approval.'
+          : redownloadStatus === 'REJECTED'
+          ? 'WARNING: Pass already downloaded. Your previous re-download request was declined by Admin; you can submit a new request.'
+          : 'WARNING: Pass already downloaded. Request Admin to download the pass again.';
+
+      return sendJson(res, 409, {
+        code,
+        redownloadStatus,
+        passDownloadedAt: record.passDownloadedAt || null,
+        error: msg,
+      });
+    }
+
     if (!record.passId) {
       record.passId = `NX27-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
-      record.updatedAt = new Date().toISOString();
-      await upsertStudent(record);
     }
+
+    // Consume single-download allowance (and consume APPROVED re-download if applicable)
+    record.passDownloaded = true;
+    record.passDownloadedAt = new Date().toISOString();
+    record.redownloadStatus = 'NONE';
+    record.updatedAt = new Date().toISOString();
+    await upsertStudent(record);
 
     const feeAmount = feeForYear(record.year);
     const encryptedPayload = encryptQrPayload({
@@ -77,10 +112,7 @@ module.exports = async function handler(req, res) {
       errorCorrectionLevel: 'M',
       margin: 2,
       width: 320,
-      color: {
-        dark: '#090612',
-        light: '#ffffff',
-      },
+      color: { dark: '#090612', light: '#ffffff' },
     });
 
     return sendJson(res, 200, {

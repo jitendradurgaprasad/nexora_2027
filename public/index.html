@@ -191,6 +191,7 @@
             <span class="stat-chip paid">Paid: <strong id="statPaid">0</strong></span>
             <span class="stat-chip unpaid">Unpaid: <strong id="statUnpaid">0</strong></span>
             <span class="stat-chip scanned">Entered: <strong id="statScanned">0</strong></span>
+            <span class="stat-chip pending-dl">Re-Download Req: <strong id="statRedownloads">0</strong></span>
           </div>
           <div class="admin-topbar-actions">
             <span class="storage-pill" id="storageModeBadge">DB: checking...</span>
@@ -211,6 +212,17 @@
               <a href="/api/admin/roster?template=1" class="btn-secondary small">⬇ Sample Excel (.xlsx)</a>
             </div>
             <div id="excelVerifyReport" class="excel-verify-report hidden"></div>
+          </div>
+
+          <!-- Pending Pass Re-Download Requests -->
+          <div class="admin-box">
+            <h4>📩 Student Pass Re-Download Requests</h4>
+            <p class="small-muted">
+              Students can only download their pass once. If a student requests a re-download, approve or decline here.
+            </p>
+            <div id="redownloadRequestsList" class="redownload-req-list">
+              <span class="small-muted">No pending re-download requests.</span>
+            </div>
           </div>
 
           <!-- Volunteer Gate Scanner Access -->
@@ -263,12 +275,13 @@
                   <th>Department</th>
                   <th>Year &amp; Fee</th>
                   <th>Fees Status</th>
+                  <th>Pass Download</th>
                   <th>Gate Scan</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody id="rosterTableBody">
-                <tr><td colspan="7" class="empty-cell">No students uploaded yet.</td></tr>
+                <tr><td colspan="8" class="empty-cell">No students uploaded yet.</td></tr>
               </tbody>
             </table>
           </div>
@@ -569,7 +582,14 @@
             </label>
 
             <div class="single-use-warning-box">
-              ⚠️ <strong>SECURITY WARNING:</strong> ONLY CAN BE USED ONCE. Your QR code is AES-256 encrypted and bound to your Roll No. Once scanned at entry, it permanently locks.
+              ⚠️ <strong>SECURITY WARNING:</strong> ONLY CAN BE USED ONCE &amp; CAN ONLY BE DOWNLOADED ONCE. To re-download after your first download, you must request Admin approval.
+            </div>
+
+            <div id="redownloadBox" class="redownload-alert-box hidden">
+              <p id="redownloadWarningText"></p>
+              <button type="button" id="requestRedownloadBtn" class="btn-primary small">
+                📩 Request Admin to Download Again
+              </button>
             </div>
 
             <div class="forge-actions">
