@@ -182,6 +182,7 @@
     slam: document.getElementById('introTitleSlam'),
   };
   const filmNumber = document.getElementById('filmNumber');
+  const lightningFlash = document.getElementById('lightningFlash');
   const teaserLines = [
     document.getElementById('teaserLine1'),
     document.getElementById('teaserLine2'),
@@ -192,6 +193,17 @@
   function clearIntroTimers() {
     introTimers.forEach((id) => clearTimeout(id));
     introTimers = [];
+  }
+
+  function triggerImpactShake(withLightning = false) {
+    cinemaIntro.classList.remove('shake');
+    void cinemaIntro.offsetWidth;
+    cinemaIntro.classList.add('shake');
+    if (withLightning && lightningFlash) {
+      lightningFlash.classList.remove('strike');
+      void lightningFlash.offsetWidth;
+      lightningFlash.classList.add('strike');
+    }
   }
 
   function setStage(name) {
@@ -208,8 +220,8 @@
     scheduleIntro(() => {
       cinemaIntro.classList.add('hidden');
       document.body.classList.remove('intro-active');
-      if (watchedFull) completeQuest('intro', 'Movie Premiere Entry Watched');
-      else showToast('🎬 Entered NEXORA 2K27 Fest Portal!');
+      if (watchedFull) completeQuest('intro', 'Mass Movie Entry Watched');
+      else showToast('⚔️ Entered NEXORA 2K27 Fest Portal!');
     }, 550);
   }
 
@@ -221,22 +233,64 @@
     cinemaIntro.classList.add('started');
     teaserLines.forEach((l) => l.classList.remove('visible'));
 
+    // Stage 1: Heavy Blade Forge Countdown (3 -> 2 -> 1)
     setStage('countdown');
     filmNumber.textContent = '3';
-    sfx.playProjectorTick();
-    scheduleIntro(() => { filmNumber.textContent = '2'; sfx.playProjectorTick(); }, 750);
-    scheduleIntro(() => { filmNumber.textContent = '1'; sfx.playProjectorTick(); }, 1500);
-    scheduleIntro(() => { setStage('studio'); sfx.playCinemaRiser(); }, 2250);
-    scheduleIntro(() => { setStage('teaser'); teaserLines[0].classList.add('visible'); sfx.playProjectorTick(); }, 4700);
-    scheduleIntro(() => { teaserLines[1].classList.add('visible'); sfx.playProjectorTick(); }, 5650);
-    scheduleIntro(() => { teaserLines[2].classList.add('visible'); sfx.playSparkle(); }, 6600);
+    sfx.playWeaponClash();
+    triggerImpactShake(true);
+    burstParticles(window.innerWidth / 2, window.innerHeight / 2, 35);
+
+    scheduleIntro(() => {
+      filmNumber.textContent = '2';
+      sfx.playWeaponClash();
+      triggerImpactShake(true);
+      burstParticles(window.innerWidth / 2, window.innerHeight / 2, 35);
+    }, 750);
+
+    scheduleIntro(() => {
+      filmNumber.textContent = '1';
+      sfx.playSwordSlash();
+      triggerImpactShake(true);
+      burstParticles(window.innerWidth / 2, window.innerHeight / 2, 45);
+    }, 1500);
+
+    // Stage 2: Crossed Swords Slash + Clash Spark + SOET Crest
+    scheduleIntro(() => {
+      setStage('studio');
+      sfx.playSwordSlash();
+      setTimeout(() => {
+        sfx.playWeaponClash();
+        triggerImpactShake(true);
+        burstParticles(window.innerWidth / 2, window.innerHeight / 2, 85);
+      }, 360);
+    }, 2250);
+
+    // Stage 3: Flying Knives Barrage + Mass Dialogue
+    scheduleIntro(() => {
+      setStage('teaser');
+      teaserLines[0].classList.add('visible');
+      sfx.playSwordSlash();
+      triggerImpactShake(false);
+    }, 4800);
+    scheduleIntro(() => {
+      teaserLines[1].classList.add('visible');
+      sfx.playWeaponClash();
+      triggerImpactShake(false);
+    }, 5750);
+    scheduleIntro(() => {
+      teaserLines[2].classList.add('visible');
+      sfx.playSwordSlash();
+      triggerImpactShake(true);
+    }, 6700);
+
+    // Stage 4: Blazing Golden Trident Rise + Blockbuster Title Impact
     scheduleIntro(() => {
       setStage('slam');
-      cinemaIntro.classList.add('shake');
-      sfx.playTitleSlam();
-      burstParticles(window.innerWidth / 2, window.innerHeight / 2, 95);
-    }, 7900);
-    scheduleIntro(() => finishIntro(true), 10300);
+      triggerImpactShake(true);
+      sfx.playTridentThunder();
+      burstParticles(window.innerWidth / 2, window.innerHeight / 2, 140);
+    }, 8000);
+    scheduleIntro(() => finishIntro(true), 10700);
   }
 
   function resetToIntroGate() {

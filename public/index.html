@@ -21,10 +21,11 @@
   <div id="cursorGlow" aria-hidden="true"></div>
 
   <!-- =========================================================
-       CINEMA MOVIE-ENTRY INTRO OVERLAY
+       MASS ACTION MOVIE-ENTRY INTRO OVERLAY
   ========================================================== -->
   <section id="cinemaIntro" class="cinema-intro" aria-label="Movie Entry Introduction">
     <div class="cinema-grain"></div>
+    <div class="lightning-flash" id="lightningFlash"></div>
     <div class="letterbox-bar top"></div>
     <div class="letterbox-bar bottom"></div>
 
@@ -34,62 +35,109 @@
     <div class="spotlight spotlight-left"></div>
     <div class="spotlight spotlight-right"></div>
 
-    <!-- Stage 0: Premiere Gate -->
+    <!-- Stage 0: Mass Action Gate -->
     <div id="introGate" class="intro-stage active">
-      <div class="premiere-badge">MNR UNIVERSITY • SOET STUDIOS</div>
-      <h1 class="gate-title">THE PREMIERE AWAITS</h1>
-      <p class="gate-sub">BATCH 2026–2030 • TURN UP VOLUME FOR CINEMA ENTRY</p>
+      <div class="premiere-badge">MNR UNIVERSITY • SOET MASS PREMIERE</div>
+      <h1 class="gate-title">THE ERA IGNITES</h1>
+      <p class="gate-sub">BATCH 2026–2030 • FULL SOUND ACTION ENTRY</p>
       <button id="startMovieBtn" class="ignite-btn" type="button">
         <span class="ignite-ring"></span>
-        <span class="ignite-icon">▶</span>
-        <span class="ignite-label">ENTER THE PREMIERE</span>
+        <span class="ignite-icon">⚔️</span>
+        <span class="ignite-label">IGNITE MASS ENTRY</span>
       </button>
       <button id="skipIntroGateBtn" class="skip-link" type="button">Skip to Fest Portal →</button>
     </div>
 
-    <!-- Stage 1: 35mm Film Countdown -->
+    <!-- Stage 1: Fiery Trident & Blade Countdown -->
     <div id="introCountdown" class="intro-stage">
-      <div class="film-reel">
-        <div class="film-crosshair-h"></div>
-        <div class="film-crosshair-v"></div>
+      <div class="blade-forge-ring">
+        <svg class="countdown-trident-bg" viewBox="0 0 120 160" aria-hidden="true">
+          <path d="M60 6 L68 38 L64 42 L64 152 L56 152 L56 42 L52 38 Z" fill="url(#goldGrad)" />
+          <path d="M25 20 C22 52 34 72 56 76 L56 64 C41 60 35 46 37 26 L44 34 Z" fill="url(#goldGrad)" />
+          <path d="M95 20 C98 52 86 72 64 76 L64 64 C79 60 85 46 83 26 L76 34 Z" fill="url(#goldGrad)" />
+          <defs>
+            <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="45%" stop-color="#ffb800" />
+              <stop offset="100%" stop-color="#ff3b00" />
+            </linearGradient>
+          </defs>
+        </svg>
         <div class="film-sweep"></div>
-        <div class="film-circle-outer"></div>
-        <div class="film-circle-inner"></div>
         <span id="filmNumber" class="film-number">3</span>
       </div>
-      <p class="reel-caption">REEL 2K27 // PROJECTION CALIBRATING...</p>
+      <p class="reel-caption">FORGING THE MASS ENTRY...</p>
     </div>
 
-    <!-- Stage 2: Studio Billing & Crest -->
+    <!-- Stage 2: Crossed Swords Slash & SOET Crest -->
     <div id="introStudio" class="intro-stage">
-      <div class="studio-card">
-        <img src="assets/nexora-crest.jpg" alt="MNR University NEXORA 2K27 Crest" class="intro-crest" />
-        <p class="studio-kicker">MNR UNIVERSITY • FUTURISTIC EDUCATION</p>
-        <h2 class="studio-headline">SOET PRESENTS</h2>
-        <p class="studio-tagline">A NEW ERA FOR BATCH 2026–2030</p>
+      <div class="sword-clash-stage">
+        <svg class="slash-sword sword-left" viewBox="0 0 220 220" aria-hidden="true">
+          <polygon points="18,16 175,155 160,170 8,32" fill="url(#steelGrad)" />
+          <rect x="148" y="160" width="44" height="10" rx="3" transform="rotate(-45 170 165)" fill="#ffb800" />
+          <rect x="172" y="166" width="12" height="36" rx="4" transform="rotate(-45 178 184)" fill="#7f1d1d" />
+          <defs>
+            <linearGradient id="steelGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="60%" stop-color="#cbd5e1" />
+              <stop offset="100%" stop-color="#ffb800" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <svg class="slash-sword sword-right" viewBox="0 0 220 220" aria-hidden="true">
+          <polygon points="202,16 45,155 60,170 212,32" fill="url(#steelGrad)" />
+          <rect x="28" y="160" width="44" height="10" rx="3" transform="rotate(45 50 165)" fill="#ffb800" />
+          <rect x="36" y="166" width="12" height="36" rx="4" transform="rotate(45 42 184)" fill="#7f1d1d" />
+        </svg>
+        <div class="clash-flash"></div>
+        <div class="studio-card">
+          <img src="assets/nexora-crest.jpg" alt="MNR University NEXORA 2K27 Crest" class="intro-crest" />
+          <p class="studio-kicker">MNR UNIVERSITY • MASS ACTION</p>
+          <h2 class="studio-headline">SOET PRESENTS</h2>
+          <p class="studio-tagline">BATCH 2026–2030 UNLEASHED</p>
+        </div>
       </div>
     </div>
 
-    <!-- Stage 3: Trailer Teaser Lines -->
+    <!-- Stage 3: Flying Knives / Daggers & Mass Dialogue -->
     <div id="introTeaser" class="intro-stage">
+      <div class="knives-barrage" aria-hidden="true">
+        <svg class="flying-dagger d1" viewBox="0 0 120 30"><polygon points="0,15 86,6 92,15 86,24" fill="#e2e8f0"/><rect x="86" y="3" width="6" height="24" fill="#ffb800"/><rect x="92" y="10" width="24" height="10" rx="3" fill="#991b1b"/></svg>
+        <svg class="flying-dagger d2" viewBox="0 0 120 30"><polygon points="0,15 86,6 92,15 86,24" fill="#e2e8f0"/><rect x="86" y="3" width="6" height="24" fill="#ffb800"/><rect x="92" y="10" width="24" height="10" rx="3" fill="#991b1b"/></svg>
+        <svg class="flying-dagger d3" viewBox="0 0 120 30"><polygon points="0,15 86,6 92,15 86,24" fill="#e2e8f0"/><rect x="86" y="3" width="6" height="24" fill="#ffb800"/><rect x="92" y="10" width="24" height="10" rx="3" fill="#991b1b"/></svg>
+        <svg class="flying-dagger d4" viewBox="0 0 120 30"><polygon points="0,15 86,6 92,15 86,24" fill="#e2e8f0"/><rect x="86" y="3" width="6" height="24" fill="#ffb800"/><rect x="92" y="10" width="24" height="10" rx="3" fill="#991b1b"/></svg>
+      </div>
       <div class="teaser-sequence">
-        <p id="teaserLine1" class="teaser-line">ONE CAMPUS. TWO UNFORGETTABLE DAYS.</p>
-        <p id="teaserLine2" class="teaser-line accent">22 JAN FLASHMOB • 23 JAN FRESHER'S FIESTA</p>
-        <p id="teaserLine3" class="teaser-line gold">GEAR UP FRESHERS — THIS IS YOUR TIME !!</p>
+        <p id="teaserLine1" class="teaser-line">NO MERCY FOR BOREDOM.</p>
+        <p id="teaserLine2" class="teaser-line accent">22 JAN FLASHMOB • 23 JAN FIESTA</p>
+        <p id="teaserLine3" class="teaser-line gold">GEAR UP FRESHERS — RULE THE ERA!!</p>
       </div>
     </div>
 
-    <!-- Stage 4: Blockbuster Title Slam -->
+    <!-- Stage 4: Blazing Golden Trident & Blockbuster Title Impact -->
     <div id="introTitleSlam" class="intro-stage">
       <div class="shockwave-ring"></div>
+      <div class="shockwave-ring second"></div>
+      <svg class="hero-trident-rise" viewBox="0 0 160 220" aria-hidden="true">
+        <path d="M80 4 L92 48 L86 55 L86 216 L74 216 L74 55 L68 48 Z" fill="url(#tridentFire)" />
+        <path d="M30 22 C24 72 44 102 74 106 L74 90 C54 86 44 66 46 34 L56 44 Z" fill="url(#tridentFire)" />
+        <path d="M130 22 C136 72 116 102 86 106 L86 90 C106 86 116 66 114 34 L104 44 Z" fill="url(#tridentFire)" />
+        <defs>
+          <linearGradient id="tridentFire" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" />
+            <stop offset="35%" stop-color="#ffb800" />
+            <stop offset="100%" stop-color="#dc2626" />
+          </linearGradient>
+        </defs>
+      </svg>
       <div class="slam-wrapper">
-        <span class="slam-pre">THE BLOCKBUSTER FRESHERS PARTY</span>
+        <span class="slam-pre">THE MASS FRESHER'S FIESTA</span>
         <h2 class="slam-title" data-text="NEXORA 2K27">NEXORA 2K27</h2>
         <p class="slam-sub">WHERE A NEW ERA BEGINS</p>
       </div>
     </div>
 
-    <button id="skipIntroBtn" class="skip-floating" type="button">SKIP TRAILER ⏭</button>
+    <button id="skipIntroBtn" class="skip-floating" type="button">SKIP INTRO ⏭</button>
   </section>
 
   <!-- =========================================================

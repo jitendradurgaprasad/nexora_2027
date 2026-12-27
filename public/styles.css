@@ -2565,3 +2565,170 @@ main {
   font-size: 0.85rem;
   color: var(--gold);
 }
+
+
+/* =========================================================
+   MASS TOLLYWOOD / BOLLYWOOD WEAPON INTRO ANIMATIONS
+========================================================= */
+.lightning-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 220, 140, 0.72), rgba(225, 29, 72, 0.25), transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 26;
+}
+.lightning-flash.strike {
+  animation: lightningStrike 0.45s ease-out;
+}
+@keyframes lightningStrike {
+  0% { opacity: 0.95; }
+  35% { opacity: 0.15; }
+  55% { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+
+.blade-forge-ring {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 184, 0, 0.65);
+  background: radial-gradient(circle, rgba(225, 29, 72, 0.35), rgba(5, 3, 8, 0.92));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 0 65px rgba(255, 85, 0, 0.55);
+}
+
+.countdown-trident-bg {
+  position: absolute;
+  width: 145px;
+  height: 185px;
+  opacity: 0.38;
+  filter: drop-shadow(0 0 18px rgba(255, 184, 0, 0.8));
+  animation: tridentPulse 0.75s ease-in-out infinite alternate;
+}
+@keyframes tridentPulse {
+  from { transform: scale(0.95); opacity: 0.28; }
+  to { transform: scale(1.08); opacity: 0.52; }
+}
+
+/* Crossed Swords Slash */
+.sword-clash-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(620px, 94vw);
+  min-height: 340px;
+}
+
+.slash-sword {
+  position: absolute;
+  width: clamp(220px, 38vw, 340px);
+  height: auto;
+  filter: drop-shadow(0 0 22px rgba(255, 184, 0, 0.8));
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.intro-stage.active .sword-left {
+  animation: slashFromLeft 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.intro-stage.active .sword-right {
+  animation: slashFromRight 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slashFromLeft {
+  0% { transform: translate(-240px, -220px) rotate(-35deg) scale(1.3); opacity: 0; }
+  65% { opacity: 1; }
+  100% { transform: translate(-45px, -10px) rotate(0deg) scale(1); opacity: 0.88; }
+}
+@keyframes slashFromRight {
+  0% { transform: translate(240px, -220px) rotate(35deg) scale(1.3); opacity: 0; }
+  65% { opacity: 1; }
+  100% { transform: translate(45px, -10px) rotate(0deg) scale(1); opacity: 0.88; }
+}
+
+.clash-flash {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff, rgba(255, 184, 0, 0.9), transparent 70%);
+  opacity: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.intro-stage.active .clash-flash {
+  animation: clashSpark 0.65s 0.32s ease-out forwards;
+}
+@keyframes clashSpark {
+  0% { transform: scale(0.2); opacity: 1; }
+  100% { transform: scale(3.4); opacity: 0; }
+}
+
+.studio-card {
+  position: relative;
+  z-index: 4;
+}
+
+/* Flying Daggers / Knives Barrage */
+.knives-barrage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.flying-dagger {
+  position: absolute;
+  width: 130px;
+  filter: drop-shadow(0 0 14px rgba(255, 85, 0, 0.9));
+  opacity: 0;
+}
+.intro-stage.active .flying-dagger.d1 { top: 22%; animation: knifeFlyRight 1.1s 0.05s ease-out forwards; }
+.intro-stage.active .flying-dagger.d2 { top: 44%; animation: knifeFlyLeft 1.05s 0.75s ease-out forwards; }
+.intro-stage.active .flying-dagger.d3 { top: 68%; animation: knifeFlyRight 1.1s 1.45s ease-out forwards; }
+.intro-stage.active .flying-dagger.d4 { top: 32%; animation: knifeFlyLeft 1.05s 2.05s ease-out forwards; }
+
+@keyframes knifeFlyRight {
+  0% { left: -160px; transform: rotate(-8deg) scale(1.1); opacity: 0; }
+  20% { opacity: 1; }
+  100% { left: 115%; transform: rotate(-8deg) scale(0.95); opacity: 0; }
+}
+@keyframes knifeFlyLeft {
+  0% { right: -160px; left: auto; transform: scaleX(-1) rotate(-8deg) scale(1.1); opacity: 0; }
+  20% { opacity: 1; }
+  100% { right: 115%; left: auto; transform: scaleX(-1) rotate(-8deg) scale(0.95); opacity: 0; }
+}
+
+/* Hero Golden Trident Rise on Title Slam */
+.hero-trident-rise {
+  position: absolute;
+  width: clamp(220px, 34vw, 340px);
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 42px rgba(255, 85, 0, 0.95));
+  pointer-events: none;
+  z-index: 1;
+}
+.intro-stage.active .hero-trident-rise {
+  animation: tridentRise 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes tridentRise {
+  0% { transform: translateY(180px) scale(0.6); opacity: 0; }
+  100% { transform: translateY(-10px) scale(1.05); opacity: 0.48; }
+}
+
+.shockwave-ring.second {
+  border-color: #ef4444;
+  animation-delay: 0.16s !important;
+}
+
+.slam-wrapper {
+  position: relative;
+  z-index: 3;
+}
