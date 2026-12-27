@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXORA 2K27 | MNR University SOET Freshers Fiesta (Batch 2026–2030)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Orbitron:wght@600;800;900&family=Outfit:wght@300;400;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="intro-active">
+  <!-- Global Ambient Ember & Starfield Canvas -->
+  <canvas id="emberCanvas" aria-hidden="true"></canvas>
+
+  <!-- Custom Glowing Reticle Cursor (Desktop) -->
+  <div id="cursorGlow" aria-hidden="true"></div>
+
+  <!-- =========================================================
+       CINEMA MOVIE-ENTRY INTRO OVERLAY
+  ========================================================== -->
+  <section id="cinemaIntro" class="cinema-intro" aria-label="Movie Entry Introduction">
+    <div class="cinema-grain"></div>
+    <div class="letterbox-bar top"></div>
+    <div class="letterbox-bar bottom"></div>
+
+    <!-- Curtains -->
+    <div class="curtain curtain-left"></div>
+    <div class="curtain curtain-right"></div>
+
+    <!-- Spotlights -->
+    <div class="spotlight spotlight-left"></div>
+    <div class="spotlight spotlight-right"></div>
+
+    <!-- Stage 0: Premiere Gate -->
+    <div id="introGate" class="intro-stage active">
+      <div class="premiere-badge">MNR UNIVERSITY • SOET STUDIOS</div>
+      <h1 class="gate-title">THE PREMIERE AWAITS</h1>
+      <p class="gate-sub">BATCH 2026–2030 • TURN UP VOLUME FOR CINEMA ENTRY</p>
+      <button id="startMovieBtn" class="ignite-btn" type="button">
+        <span class="ignite-ring"></span>
+        <span class="ignite-icon">▶</span>
+        <span class="ignite-label">ENTER THE PREMIERE</span>
+      </button>
+      <button id="skipIntroGateBtn" class="skip-link" type="button">Skip to Fest Portal →</button>
+    </div>
+
+    <!-- Stage 1: 35mm Film Countdown -->
+    <div id="introCountdown" class="intro-stage">
+      <div class="film-reel">
+        <div class="film-crosshair-h"></div>
+        <div class="film-crosshair-v"></div>
+        <div class="film-sweep"></div>
+        <div class="film-circle-outer"></div>
+        <div class="film-circle-inner"></div>
+        <span id="filmNumber" class="film-number">3</span>
+      </div>
+      <p class="reel-caption">REEL 2K27 // PROJECTION CALIBRATING...</p>
+    </div>
+
+    <!-- Stage 2: Studio Billing & Crest -->
+    <div id="introStudio" class="intro-stage">
+      <div class="studio-card">
+        <img src="assets/nexora-crest.jpg" alt="MNR University NEXORA 2K27 Crest" class="intro-crest" />
+        <p class="studio-kicker">MNR UNIVERSITY • FUTURISTIC EDUCATION</p>
+        <h2 class="studio-headline">SOET PRESENTS</h2>
+        <p class="studio-tagline">A NEW ERA FOR BATCH 2026–2030</p>
+      </div>
+    </div>
+
+    <!-- Stage 3: Trailer Teaser Lines -->
+    <div id="introTeaser" class="intro-stage">
+      <div class="teaser-sequence">
+        <p id="teaserLine1" class="teaser-line">ONE CAMPUS. TWO UNFORGETTABLE DAYS.</p>
+        <p id="teaserLine2" class="teaser-line accent">22 JAN FLASHMOB • 23 JAN FRESHER'S FIESTA</p>
+        <p id="teaserLine3" class="teaser-line gold">GEAR UP FRESHERS — THIS IS YOUR TIME !!</p>
+      </div>
+    </div>
+
+    <!-- Stage 4: Blockbuster Title Slam -->
+    <div id="introTitleSlam" class="intro-stage">
+      <div class="shockwave-ring"></div>
+      <div class="slam-wrapper">
+        <span class="slam-pre">THE BLOCKBUSTER FRESHERS PARTY</span>
+        <h2 class="slam-title" data-text="NEXORA 2K27">NEXORA 2K27</h2>
+        <p class="slam-sub">WHERE A NEW ERA BEGINS</p>
+      </div>
+    </div>
+
+    <button id="skipIntroBtn" class="skip-floating" type="button">SKIP TRAILER ⏭</button>
+  </section>
+
+  <!-- =========================================================
+       GAMIFIED PERSISTENT TOP HUD
+  ========================================================== -->
+  <header class="game-hud" id="gameHud">
+    <div class="hud-left">
+      <img src="assets/nexora-crest.jpg" alt="NEXORA Crest" class="hud-logo" />
+      <div class="hud-brand">
+        <span class="hud-title">NEXORA 2K27</span>
+        <span class="hud-sub">MNR UNIVERSITY • SOET</span>
+      </div>
+    </div>
+
+    <div class="hud-xp-box" title="Complete quests across the page to rank up!">
+      <div class="xp-top-row">
+        <span id="playerRank" class="rank-pill">LVL 1 • FRESHIE</span>
+        <span id="xpText" class="xp-value">0 / 600 XP</span>
+      </div>
+      <div class="xp-bar-track">
+        <div id="xpBarFill" class="xp-bar-fill"></div>
+      </div>
+    </div>
+
+    <nav class="hud-nav" aria-label="Primary Navigation">
+      <a href="#schedule">Events</a>
+      <a href="#fees">Entry Fees</a>
+      <a href="#passForge">Pass Forge</a>
+      <a href="#miniGame">Beat Rush</a>
+    </nav>
+
+    <div class="hud-actions">
+      <button id="questDrawerBtn" class="hud-btn" type="button">
+        🏆 Quests <span id="questCountBadge">0/4</span>
+      </button>
+      <button id="soundToggleBtn" class="hud-btn icon-only" type="button" title="Toggle Sound FX">
+        🔊
+      </button>
+      <button id="replayIntroBtn" class="hud-btn accent" type="button" title="Replay Movie Intro">
+        🎬 Intro
+      </button>
+    </div>
+  </header>
+
+  <!-- Quest Checklist Popover -->
+  <aside id="questDrawer" class="quest-drawer" aria-hidden="true">
+    <div class="quest-drawer-header">
+      <h3>🎮 FRESHERS MISSION LOG</h3>
+      <button id="closeQuestDrawer" type="button" aria-label="Close Mission Log">✕</button>
+    </div>
+    <p class="quest-drawer-desc">Complete all 4 missions to unlock Fiesta Legend status &amp; bonus confetti!</p>
+    <ul class="quest-list" id="questList">
+      <li data-quest="intro"><span class="q-icon">⬜</span> Watch the Movie Entry Premiere <em>(+150 XP)</em></li>
+      <li data-quest="schedule"><span class="q-icon">⬜</span> Activate a Day Hype Flare <em>(+100 XP)</em></li>
+      <li data-quest="pass"><span class="q-icon">⬜</span> Forge Your Preview Pass <em>(+150 XP)</em></li>
+      <li data-quest="game"><span class="q-icon">⬜</span> Score 150+ in Beat Rush <em>(+200 XP)</em></li>
+    </ul>
+  </aside>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- =========================================================
+       MAIN EXPERIENCE
+  ========================================================== -->
+  <main id="mainContent">
+    <!-- HERO SECTION -->
+    <section class="hero section-reveal" id="hero">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="pill-row">
+            <span class="badge-fire">🔥 SOET PRESENTS</span>
+            <span class="badge-batch">🎓 BATCH 2026–2030</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span class="line-sm">THE FRESHER'S FIESTA</span>
+            <span class="line-xl glitch-hover" data-text="NEXORA 2K27">NEXORA 2K27</span>
+          </h1>
+
+          <p class="hero-tagline">
+            <strong>GEAR UP FRESHERS — THIS IS YOUR TIME!!</strong><br />
+            MNR University welcomes Batch 2026–2030 into a blockbuster 2-day celebration of rhythm, spotlights, and unforgettable memories.
+          </p>
+
+          <!-- Live Countdown Cards -->
+          <div class="countdown-panel">
+            <div class="countdown-card urgent">
+              <div class="cd-label">⏳ LAST DATE TO PAY ENTRY FEES: <strong>13 JAN 2027</strong></div>
+              <div class="cd-timer" id="payCountdown">
+                <div><span data-unit="d">--</span><small>DAYS</small></div>
+                <div><span data-unit="h">--</span><small>HRS</small></div>
+                <div><span data-unit="m">--</span><small>MIN</small></div>
+                <div><span data-unit="s">--</span><small>SEC</small></div>
+              </div>
+            </div>
+            <div class="countdown-card fest">
+              <div class="cd-label">🎉 FEST IGNITION: <strong>22–23 JAN 2027</strong></div>
+              <div class="cd-timer" id="festCountdown">
+                <div><span data-unit="d">--</span><small>DAYS</small></div>
+                <div><span data-unit="h">--</span><small>HRS</small></div>
+                <div><span data-unit="m">--</span><small>MIN</small></div>
+                <div><span data-unit="s">--</span><small>SEC</small></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-cta-row">
+            <a href="#passForge" class="btn-primary">🎟️ Forge My Pass Preview</a>
+            <a href="#fees" class="btn-secondary">💰 View Entry Fees</a>
+          </div>
+
+          <div class="strict-notice">
+            <span class="pulse-dot"></span>
+            <span><strong>PASS-ONLY ENTRY:</strong> Only paid students will receive official passes and be allowed into the Fest. Pay your entry fees to your seniors before <strong>13 Jan 2027</strong>!</span>
+          </div>
+        </div>
+
+        <!-- 3D Interactive Poster / Crest Card -->
+        <div class="hero-showcase">
+          <div class="poster-stage" id="posterStage">
+            <div class="poster-card-3d" id="posterCard3d">
+              <div class="poster-face front">
+                <img src="assets/nexora-poster.jpg" alt="SOET Presents NEXORA 2K27 The Fresher's Fiest Poster" />
+                <div class="holo-sheen"></div>
+              </div>
+              <div class="poster-face back">
+                <img src="assets/nexora-crest.jpg" alt="MNR University NEXORA 2K27 Official Crest" />
+                <div class="holo-sheen"></div>
+              </div>
+            </div>
+          </div>
+          <div class="poster-controls">
+            <button id="flipPosterBtn" class="mini-pill-btn" type="button">🔄 Flip to Official Crest</button>
+            <span class="tilt-hint">Move cursor over poster for 3D Holo</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrolling Marquee Ticker -->
+      <div class="ticker-wrap" aria-hidden="true">
+        <div class="ticker-track">
+          <span>★ MNR UNIVERSITY ★</span>
+          <span>SOET PRESENTS NEXORA 2K27</span>
+          <span>★ BATCH 2026–2030 ★</span>
+          <span>22 JAN: FLASHMOB &amp; BANNER LAUNCH</span>
+          <span>★ 23 JAN: FRESHERS FIESTA ★</span>
+          <span>PAY BEFORE 13 JAN 2027</span>
+          <span>★ ONLY PAID ONES GET PASSES ★</span>
+          <span>★ MNR UNIVERSITY ★</span>
+          <span>SOET PRESENTS NEXORA 2K27</span>
+          <span>★ BATCH 2026–2030 ★</span>
+          <span>22 JAN: FLASHMOB &amp; BANNER LAUNCH</span>
+          <span>★ 23 JAN: FRESHERS FIESTA ★</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- EVENT TIMELINE / CHAPTERS -->
+    <section class="section section-reveal" id="schedule">
+      <div class="section-header">
+        <span class="section-kicker">TWO-PART BLOCKBUSTER SAGA</span>
+        <h2>EVENT LINEUP: 22ND &amp; 23RD JAN 2027</h2>
+        <p>Unlock the full spectacle across two power-packed campus days.</p>
+      </div>
+
+      <div class="chapters-grid">
+        <article class="chapter-card day1">
+          <div class="chapter-badge">ACT I • 22 JAN 2027</div>
+          <div class="chapter-icon">⚡</div>
+          <h3>FLASHMOB &amp; BANNER LAUNCH</h3>
+          <p class="chapter-desc">
+            The calm before the storm breaks! Campus erupts with a high-voltage choreographed Flashmob, followed by the grand official unfurling of the <strong>NEXORA 2K27 Mega Banner</strong>.
+          </p>
+          <ul class="chapter-highlights">
+            <li>🔥 Surprise Crew Flashmob Takeover</li>
+            <li>🚩 Official NEXORA 2K27 Banner Reveal</li>
+            <li>🎧 Crowd Hype &amp; Countdown Kickoff</li>
+          </ul>
+          <button class="chapter-action-btn" data-flare="day1" type="button">
+            ✨ Trigger Act I Hype Flare (+100 XP)
+          </button>
+        </article>
+
+        <article class="chapter-card day2">
+          <div class="chapter-badge">ACT II • 23 JAN 2027</div>
+          <div class="chapter-icon">👑</div>
+          <h3>THE FRESHERS FIESTA</h3>
+          <p class="chapter-desc">
+            Lights, camera, spotlight on <strong>Batch 2026–2030</strong>! Walk the red carpet into a cinematic celebration packed with stage battles, titles, music, dance, and pure fiesta energy.
+          </p>
+          <ul class="chapter-highlights">
+            <li>🎬 Movie-Style Grand Freshers Entry</li>
+            <li>🏆 Mr. &amp; Ms. Fresher Showdown</li>
+            <li>🕺 Live DJ Night, Performances &amp; Feast</li>
+          </ul>
+          <button class="chapter-action-btn" data-flare="day2" type="button">
+            🎆 Trigger Fiesta Stage Lights (+100 XP)
+          </button>
+        </article>
+      </div>
+    </section>
+
+    <!-- ENTRY FEE TIERS -->
+    <section class="section section-reveal" id="fees">
+      <div class="section-header">
+        <span class="section-kicker">CHOOSE YOUR SQUAD TIER</span>
+        <h2>ENTRY FEES &amp; PASS RULES</h2>
+        <p>Pay your entry fees directly to your seniors before <strong>13 Jan 2027</strong> to lock your official Fest Pass.</p>
+      </div>
+
+      <div class="tiers-grid">
+        <!-- 1st Year -->
+        <div class="tier-card featured" data-year="1st Year" data-fee="800">
+          <div class="tier-ribbon">BATCH 2026–2030 HERO</div>
+          <div class="tier-year">1ST YEAR</div>
+          <div class="tier-price">₹800<span>/-</span></div>
+          <p class="tier-note">Official Freshers Entry — Welcome to the New Era!</p>
+          <ul class="tier-perks">
+            <li>✔ 22 Jan Flashmob &amp; Banner Launch</li>
+            <li>✔ 23 Jan Freshers Fiesta Full Access</li>
+            <li>✔ Official NEXORA 2K27 Fest Pass</li>
+          </ul>
+          <button class="tier-select-btn" type="button">Select 1st Year (₹800/-)</button>
+        </div>
+
+        <!-- 2nd Year -->
+        <div class="tier-card vip" data-year="2nd Year" data-fee="1000">
+          <div class="tier-ribbon gold">SENIOR VIP</div>
+          <div class="tier-year">2ND YEAR</div>
+          <div class="tier-price">₹1000<span>/-</span></div>
+          <p class="tier-note">Host Squad &amp; Senior Party Access Pass</p>
+          <ul class="tier-perks">
+            <li>✔ Full 2-Day Fest &amp; Fiesta Access</li>
+            <li>✔ Priority Senior Zone Entry</li>
+            <li>✔ Official NEXORA 2K27 Fest Pass</li>
+          </ul>
+          <button class="tier-select-btn" type="button">Select 2nd Year (₹1000/-)</button>
+        </div>
+
+        <!-- 3rd Year -->
+        <div class="tier-card" data-year="3rd Year" data-fee="800">
+          <div class="tier-ribbon crimson">OG MENTOR</div>
+          <div class="tier-year">3RD YEAR</div>
+          <div class="tier-price">₹800<span>/-</span></div>
+          <p class="tier-note">Senior Legends &amp; Celebration Pass</p>
+          <ul class="tier-perks">
+            <li>✔ Full 2-Day Fest &amp; Fiesta Access</li>
+            <li>✔ Mentors &amp; Legends Zone</li>
+            <li>✔ Official NEXORA 2K27 Fest Pass</li>
+          </ul>
+          <button class="tier-select-btn" type="button">Select 3rd Year (₹800/-)</button>
+        </div>
+      </div>
+
+      <div class="rule-banner">
+        <div class="rule-icon">🛡️</div>
+        <div class="rule-copy">
+          <h4>IMPORTANT: STRICTLY PASS-ONLY ENTRY</h4>
+          <p>
+            <strong>Only paid students will get passes and will be allowed for the Fest.</strong>
+            Last date to pay is <strong>13 January 2027</strong>. Pay your entry fees now to your seniors and join us in the celebrations!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAMIFIED PASS FORGE -->
+    <section class="section section-reveal" id="passForge">
+      <div class="section-header">
+        <span class="section-kicker">INTERACTIVE COLLECTIBLE</span>
+        <h2>FORGE YOUR DIGITAL PASS PREVIEW</h2>
+        <p>Customize your NEXORA 2K27 Pass Card, check your fee tier, and download a hype card to show your squad!</p>
+      </div>
+
+      <div class="forge-layout">
+        <form id="passForm" class="forge-form" autocomplete="off">
+          <label>
+            <span>Your Full Name</span>
+            <input type="text" id="studentName" maxlength="28" placeholder="e.g. Aarav Sharma" required />
+          </label>
+
+          <label>
+            <span>Year &amp; Entry Fee Tier</span>
+            <select id="studentYear">
+              <option value="1st Year" data-fee="800">1st Year (Batch 2026–2030) — ₹800/-</option>
+              <option value="2nd Year" data-fee="1000">2nd Year — ₹1000/-</option>
+              <option value="3rd Year" data-fee="800">3rd Year — ₹800/-</option>
+            </select>
+          </label>
+
+          <label>
+            <span>Department / Branch (Optional)</span>
+            <input type="text" id="studentBranch" maxlength="24" placeholder="e.g. SOET - CSE" value="SOET" />
+          </label>
+
+          <div class="forge-actions">
+            <button type="submit" class="btn-primary full">⚡ Forge Pass Preview (+150 XP)</button>
+            <button type="button" id="downloadPassBtn" class="btn-secondary full" disabled>
+              ⬇ Download Pass Card (PNG)
+            </button>
+          </div>
+          <p class="forge-disclaimer">
+            * Note: This preview is for hype &amp; registration prep. Official entry passes are issued only after paying your fee to your seniors by <strong>13 Jan 2027</strong>.
+          </p>
+        </form>
+
+        <!-- Live Holographic Pass Card -->
+        <div class="pass-preview-wrap">
+          <div id="livePassCard" class="vip-pass-card">
+            <div class="pass-top">
+              <img src="assets/nexora-crest.jpg" alt="Crest" class="pass-crest" />
+              <div>
+                <div class="pass-uni">MNR UNIVERSITY • SOET</div>
+                <div class="pass-event">NEXORA 2K27</div>
+              </div>
+              <span class="pass-year-pill" id="cardYearPill">1ST YEAR</span>
+            </div>
+
+            <div class="pass-mid">
+              <div class="pass-field">
+                <small>GUEST / STUDENT</small>
+                <strong id="cardName">FRESHER PLAYER</strong>
+              </div>
+              <div class="pass-split">
+                <div class="pass-field">
+                  <small>DEPARTMENT</small>
+                  <strong id="cardBranch">SOET</strong>
+                </div>
+                <div class="pass-field">
+                  <small>ENTRY FEE DUE</small>
+                  <strong id="cardFee">₹800/-</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="pass-bottom">
+              <div>
+                <div class="pass-dates">22 JAN FLASHMOB • 23 JAN FIESTA</div>
+                <div class="pass-deadline">PAY TO SENIORS BY 13 JAN 2027</div>
+              </div>
+              <div class="pass-status" id="cardStatus">PREVIEW • PAY TO ACTIVATE</div>
+            </div>
+            <div class="pass-holo-bar"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAYABLE MINI-GAME -->
+    <section class="section section-reveal" id="miniGame">
+      <div class="section-header">
+        <span class="section-kicker">PLAYABLE ARCADE CHALLENGE</span>
+        <h2>FLASHMOB BEAT &amp; EMBER RUSH</h2>
+        <p>Tap the glowing lanes (or press <code>D</code> <code>F</code> <code>J</code> <code>K</code>) as orbs hit the fire zone! Score <strong>150+</strong> in 20 seconds to complete Quest 4.</p>
+      </div>
+
+      <div class="arcade-cabinet">
+        <div class="arcade-hud">
+          <div>SCORE: <strong id="gameScore">0</strong></div>
+          <div>COMBO: <strong id="gameCombo">0x</strong></div>
+          <div>TIME: <strong id="gameTime">20s</strong></div>
+          <button id="startGameBtn" class="btn-primary small" type="button">▶ START BEAT RUSH</button>
+        </div>
+
+        <div class="arcade-canvas-wrap">
+          <canvas id="beatGameCanvas" width="560" height="320"></canvas>
+          <div class="lane-buttons" id="laneButtons">
+            <button type="button" data-lane="0">D</button>
+            <button type="button" data-lane="1">F</button>
+            <button type="button" data-lane="2">J</button>
+            <button type="button" data-lane="3">K</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MOVIE END-CREDITS FOOTER -->
+    <footer class="credits-footer">
+      <div class="credits-spotlight">
+        <img src="assets/nexora-crest.jpg" alt="MNR University NEXORA 2K27" class="footer-crest" />
+        <p class="credits-kicker">END CREDITS // SEE YOU AT THE PREMIERE</p>
+        <h2>PAY YOUR ENTRY FEES NOW TO YOUR SENIORS</h2>
+        <p class="credits-meta">
+          1st Year: <strong>₹800/-</strong> &nbsp;•&nbsp; 2nd Year: <strong>₹1000/-</strong> &nbsp;•&nbsp; 3rd Year: <strong>₹800/-</strong><br />
+          Last Date to Pay: <strong>13 January 2027</strong> &nbsp;|&nbsp; Fest Dates: <strong>22nd &amp; 23rd January 2027</strong>
+        </p>
+        <p class="credits-sub">MNR University • SOET • Batch 2026–2030 • Where a New ERA Begins</p>
+      </div>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
