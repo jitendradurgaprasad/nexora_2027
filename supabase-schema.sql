@@ -6,7 +6,7 @@ create table if not exists public.nexora_students (
   name text not null,
   department text not null default 'SOET',
   year integer not null default 1 check (year in (1, 2, 3)),
-  fees_status text not null default 'UNPAID' check (fees_status in ('PAID', 'UNPAID')),
+  fees_status text not null default 'UNPAID',
   fee_amount integer not null default 800 check (fee_amount in (800, 1000)),
   pass_id text unique,
   pass_downloaded boolean not null default false,
