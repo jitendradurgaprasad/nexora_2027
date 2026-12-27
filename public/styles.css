@@ -1024,12 +1024,12 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle, #2b0610, #07050a);
+  background: #0d0814;
 }
 
 .poster-face.back img {
   object-fit: contain;
-  padding: 1rem;
+  padding: 0;
 }
 
 .holo-sheen {

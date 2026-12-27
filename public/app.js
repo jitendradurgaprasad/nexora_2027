@@ -520,7 +520,7 @@
     posterFlipped = !posterFlipped;
     posterCard3d.classList.toggle('flipped', posterFlipped);
     posterCard3d.style.transform = posterFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
-    flipPosterBtn.textContent = posterFlipped ? '🔄 Flip to Event Poster' : '🔄 Flip to Official Crest';
+    flipPosterBtn.textContent = posterFlipped ? '🔄 Flip Back' : '🔄 Flip Poster';
   }
   flipPosterBtn.addEventListener('click', togglePosterFlip);
   posterCard3d.addEventListener('click', togglePosterFlip);
