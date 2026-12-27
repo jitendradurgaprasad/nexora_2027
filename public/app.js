@@ -61,58 +61,57 @@
     }
   }
 
-  function drawRagingFlame(ctx, sp, age, life) {
+  function drawFireFlake(ctx, sp, age, life) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    const shimmer = 0.65 + 0.35 * Math.sin(age * 0.024 + sp.phase);
+    const alpha = Math.max(0, life * shimmer);
 
-    if (sp.isEmber) {
-      ctx.globalAlpha = life * 0.95;
+    if (sp.kind === 'haze') {
+      // Soft atmospheric crimson-amber heat haze behind the flakes
+      const r = sp.size * (0.7 + 0.5 * (1 - life));
+      const g = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, r);
+      g.addColorStop(0, `rgba(255, 85, 0, ${0.22 * life})`);
+      g.addColorStop(0.45, `rgba(220, 38, 38, ${0.14 * life})`);
+      g.addColorStop(1, 'rgba(127, 29, 29, 0)');
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, sp.size * (0.5 + 0.5 * life), 0, Math.PI * 2);
-      ctx.fillStyle = life > 0.55 ? '#fffbeb' : '#ff6b00';
+      ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
     }
 
-    const flicker = Math.sin(age * 0.028 + sp.phase);
-    const w = sp.size * (0.45 + 0.55 * life);
-    const h = w * sp.stretch * (0.9 + 0.18 * flicker);
-    const tipDrift = flicker * w * 0.42;
-
-    ctx.translate(sp.x, sp.y);
-    ctx.rotate(sp.tilt + flicker * 0.12);
-    ctx.globalAlpha = Math.min(1, life * 1.15);
-
-    // Outer raging orange-red flame tongue
-    const outerGrad = ctx.createRadialGradient(0, -h * 0.25, w * 0.1, 0, -h * 0.35, h * 0.85);
-    outerGrad.addColorStop(0, 'rgba(255, 210, 60, 0.95)');
-    outerGrad.addColorStop(0.38, 'rgba(255, 94, 0, 0.88)');
-    outerGrad.addColorStop(0.75, 'rgba(220, 38, 38, 0.52)');
-    outerGrad.addColorStop(1, 'rgba(127, 29, 29, 0)');
-
-    ctx.fillStyle = outerGrad;
-    ctx.beginPath();
-    ctx.moveTo(tipDrift, -h);
-    ctx.bezierCurveTo(w * 0.95, -h * 0.52, w * 0.9, w * 0.35, 0, w * 0.45);
-    ctx.bezierCurveTo(-w * 0.9, w * 0.35, -w * 0.95, -h * 0.52, tipDrift, -h);
-    ctx.closePath();
-    ctx.fill();
-
-    // Hot white-gold inner core while fresh
-    if (life > 0.22) {
-      ctx.globalAlpha = (life - 0.22) * 1.1;
-      const cw = w * 0.48;
-      const ch = h * 0.55;
-      ctx.fillStyle = '#fff3b0';
+    if (sp.kind === 'streak') {
+      // Fast flying ash/fire flake streak aligned with velocity
+      const tailX = sp.x - sp.vx * sp.tail;
+      const tailY = sp.y - sp.vy * sp.tail;
+      const grad = ctx.createLinearGradient(tailX, tailY, sp.x, sp.y);
+      grad.addColorStop(0, 'rgba(220, 38, 38, 0)');
+      grad.addColorStop(0.5, `rgba(255, 115, 0, ${0.75 * alpha})`);
+      grad.addColorStop(1, `rgba(255, 240, 170, ${alpha})`);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = sp.size * (0.45 + 0.55 * life);
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(tipDrift * 0.5, -ch);
-      ctx.bezierCurveTo(cw * 0.85, -ch * 0.45, cw * 0.8, cw * 0.3, 0, cw * 0.36);
-      ctx.bezierCurveTo(-cw * 0.8, cw * 0.3, -cw * 0.85, -ch * 0.45, tipDrift * 0.5, -ch);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(sp.x, sp.y);
+      ctx.stroke();
+      ctx.restore();
+      return;
     }
 
+    // Glowing molten bokeh fire flake
+    const r = sp.size * (0.55 + 0.45 * life);
+    const halo = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, r * 2.2);
+    halo.addColorStop(0, `rgba(255, 244, 184, ${alpha})`);
+    halo.addColorStop(0.35, `rgba(255, 162, 0, ${0.9 * alpha})`);
+    halo.addColorStop(0.7, `rgba(239, 68, 68, ${0.42 * alpha})`);
+    halo.addColorStop(1, 'rgba(185, 28, 28, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, r * 2.2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -168,8 +167,8 @@
               b.x,
               b.y
             );
-            emberCtx.strokeStyle = `hsla(${a.hue}, 100%, 68%, ${alpha})`;
-            emberCtx.lineWidth = 1.15;
+            emberCtx.strokeStyle = `hsla(${a.hue}, 100%, 54%, ${alpha})`;
+            emberCtx.lineWidth = 1.2;
             emberCtx.stroke();
           }
         }
@@ -178,18 +177,18 @@
       if (now - lastCursorMoveAt < THREAD_TTL_MS) {
         const dCursor = Math.hypot(lastCursorX - a.x, lastCursorY - a.y);
         if (dCursor < 52) {
-          const alpha = lifeA * (1 - dCursor / 52) * 0.8;
+          const alpha = lifeA * (1 - dCursor / 52) * 0.85;
           emberCtx.beginPath();
           emberCtx.moveTo(a.x, a.y);
           emberCtx.lineTo(lastCursorX, lastCursorY);
-          emberCtx.strokeStyle = `hsla(42, 100%, 74%, ${alpha})`;
+          emberCtx.strokeStyle = `hsla(6, 100%, 56%, ${alpha})`;
           emberCtx.lineWidth = 1.3;
           emberCtx.stroke();
         }
       }
     }
 
-    // Cursor Raging Fire Flames (vanish within 2 seconds)
+    // Cursor Fire Flakes & Flaming Wake (vanish within 2 seconds)
     for (let i = cursorSparkles.length - 1; i >= 0; i--) {
       const sp = cursorSparkles[i];
       const age = now - sp.createdAt;
@@ -198,12 +197,15 @@
         cursorSparkles.splice(i, 1);
         continue;
       }
-      sp.vx += Math.sin(age * 0.02 + sp.phase) * 0.035;
+      // Subtle swirling updraft turbulence like real campfire embers
+      sp.vx += Math.sin(age * 0.015 + sp.phase) * 0.04;
+      sp.vy -= 0.025;
       sp.x += sp.vx;
       sp.y += sp.vy;
-      sp.vy *= 0.992;
+      sp.vx *= 0.988;
+      sp.vy *= 0.99;
       const life = Math.max(0, 1 - age / ttl);
-      drawRagingFlame(emberCtx, sp, age, life);
+      drawFireFlake(emberCtx, sp, age, life);
     }
 
     for (let i = bursts.length - 1; i >= 0; i--) {
@@ -246,14 +248,16 @@
     }
 
     const now = performance.now();
-    const dist = Math.hypot(x - lastCursorX, y - lastCursorY);
+    const moveDx = lastCursorX > -900 ? x - lastCursorX : 0;
+    const moveDy = lastCursorY > -900 ? y - lastCursorY : 0;
+    const dist = Math.hypot(moveDx, moveDy);
     lastCursorX = x;
     lastCursorY = y;
     lastCursorMoveAt = now;
 
     if (!forceBurst && dist < 5) return;
 
-    // ~1cm (~38px radius) web spread around pointer/finger
+    // ~1cm (~38px radius) flame-red web spread around pointer/finger
     const radius = 38;
     const nodeCount = forceBurst ? 4 : 2;
     for (let n = 0; n < nodeCount; n++) {
@@ -265,32 +269,46 @@
         vx: Math.cos(angle) * 0.35,
         vy: Math.sin(angle) * 0.35,
         curve: (Math.random() - 0.5) * 12,
-        hue: [38, 15, 190, 335][Math.floor(Math.random() * 4)],
+        hue: Math.floor(Math.random() * 14), // All flame-red hues
         createdAt: now,
       });
     }
     if (threadNodes.length > 84) threadNodes.splice(0, threadNodes.length - 84);
 
-    const flameCount = forceBurst ? 6 : 4;
-    for (let k = 0; k < flameCount; k++) {
+    // Flaming heat wake puff along cursor movement (vanishes within 2s)
+    cursorSparkles.push({
+      kind: 'haze',
+      x: x + (Math.random() - 0.5) * 14,
+      y: y + (Math.random() - 0.5) * 14,
+      vx: moveDx * 0.04 + (Math.random() - 0.5) * 0.4,
+      vy: -0.6 - Math.random() * 0.5,
+      size: 18 + Math.random() * 12,
+      ttl: 520,
+      phase: Math.random() * Math.PI * 2,
+      createdAt: now,
+    });
+
+    // Swirling fire flakes + ember streaks like cinematic sparks
+    const flakeCount = forceBurst ? 9 : 6;
+    for (let k = 0; k < flakeCount; k++) {
       const angle = Math.random() * Math.PI * 2;
-      const r = Math.random() * radius * 0.85;
-      const isEmber = k === flameCount - 1 && Math.random() > 0.35;
+      const r = Math.random() * radius * 0.95;
+      const isStreak = k % 3 === 0;
+      const speed = isStreak ? Math.random() * 2.4 + 1.4 : Math.random() * 1.3 + 0.5;
       cursorSparkles.push({
+        kind: isStreak ? 'streak' : 'flake',
         x: x + Math.cos(angle) * r,
         y: y + Math.sin(angle) * r,
-        vx: (Math.random() - 0.5) * (isEmber ? 1.8 : 0.9),
-        vy: isEmber ? -(Math.random() * 2.4 + 1.6) : -(Math.random() * 1.5 + 0.95),
-        size: isEmber ? Math.random() * 2.2 + 1.4 : Math.random() * 7 + 8,
-        stretch: Math.random() * 0.8 + 1.75,
-        tilt: (Math.random() - 0.5) * 0.32,
-        isEmber,
-        ttl: isEmber ? 900 + Math.random() * 700 : 650 + Math.random() * 650,
+        vx: Math.cos(angle) * speed * 0.65 + (Math.random() - 0.3) * 0.8 + moveDx * 0.06,
+        vy: -(Math.random() * 1.8 + 0.7) + Math.sin(angle) * 0.5,
+        size: isStreak ? Math.random() * 1.5 + 1.1 : Math.random() * 2.3 + 1.1,
+        tail: isStreak ? Math.random() * 3.8 + 3.2 : 0,
+        ttl: 900 + Math.random() * 950,
         phase: Math.random() * Math.PI * 2,
         createdAt: now,
       });
     }
-    if (cursorSparkles.length > 150) cursorSparkles.splice(0, cursorSparkles.length - 150);
+    if (cursorSparkles.length > 210) cursorSparkles.splice(0, cursorSparkles.length - 210);
   }
 
   window.addEventListener('pointermove', (e) => {

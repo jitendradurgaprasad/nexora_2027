@@ -65,10 +65,10 @@ body.stage-flash {
 
 #cursorGlow {
   position: fixed;
-  width: 260px;
-  height: 260px;
+  width: 220px;
+  height: 220px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 136, 0, 0.16), transparent 70%);
+  background: radial-gradient(circle, rgba(255, 68, 0, 0.24) 0%, rgba(220, 38, 38, 0.14) 38%, transparent 72%);
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 2;
