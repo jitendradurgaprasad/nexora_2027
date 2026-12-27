@@ -37,31 +37,44 @@
 
     <!-- Stage 0: Mass Action Gate -->
     <div id="introGate" class="intro-stage active">
-      <div class="premiere-badge">MNR UNIVERSITY • SOET MASS PREMIERE</div>
-      <h1 class="gate-title">THE ERA IGNITES</h1>
-      <p class="gate-sub">BATCH 2026–2030 • FULL SOUND ACTION ENTRY</p>
+      <div class="premiere-badge">MNR UNIVERSITY</div>
+      <p class="gate-dept">MNR SCHOOL OF ENGINEERING AND TECHNOLOGY &amp; AI</p>
+      <h1 class="gate-title">NEXORA 2K27</h1>
+      <p class="gate-sub">THE FRESHERS FIESTA</p>
       <button id="startMovieBtn" class="ignite-btn" type="button">
         <span class="ignite-ring"></span>
         <span class="ignite-icon">⚔️</span>
-        <span class="ignite-label">IGNITE MASS ENTRY</span>
+        <span class="ignite-label">IGNITE THE ENTRY</span>
       </button>
       <button id="skipIntroGateBtn" class="skip-link" type="button">Skip to Fest Portal →</button>
     </div>
 
-    <!-- Stage 1: Fiery Trident & Blade Countdown -->
+    <!-- Stage 1: Fiery Trident Countdown -->
     <div id="introCountdown" class="intro-stage">
       <div class="blade-forge-ring">
-        <svg class="countdown-trident-bg" viewBox="0 0 120 160" aria-hidden="true">
-          <path d="M60 6 L68 38 L64 42 L64 152 L56 152 L56 42 L52 38 Z" fill="url(#goldGrad)" />
-          <path d="M25 20 C22 52 34 72 56 76 L56 64 C41 60 35 46 37 26 L44 34 Z" fill="url(#goldGrad)" />
-          <path d="M95 20 C98 52 86 72 64 76 L64 64 C79 60 85 46 83 26 L76 34 Z" fill="url(#goldGrad)" />
+        <svg class="countdown-trident-bg" viewBox="0 0 160 220" aria-hidden="true">
           <defs>
-            <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="tridentLight" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="45%" stop-color="#ffb800" />
-              <stop offset="100%" stop-color="#ff3b00" />
+              <stop offset="50%" stop-color="#ffb800" />
+              <stop offset="100%" stop-color="#b45309" />
+            </linearGradient>
+            <linearGradient id="tridentDark" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f59e0b" />
+              <stop offset="100%" stop-color="#7f1d1d" />
             </linearGradient>
           </defs>
+          <!-- Center Spear-Prong -->
+          <polygon points="80,4 90,46 80,62" fill="url(#tridentLight)" />
+          <polygon points="80,4 70,46 80,62" fill="url(#tridentDark)" />
+          <!-- Left Curved Prong -->
+          <path d="M34,20 C22,56 38,88 75,95 L75,84 C49,78 40,56 44,31 L52,38 Z" fill="url(#tridentLight)" />
+          <!-- Right Curved Prong -->
+          <path d="M126,20 C138,56 122,88 85,95 L85,84 C111,78 120,56 116,31 L108,38 Z" fill="url(#tridentDark)" />
+          <!-- Ornate Collar & Shaft -->
+          <rect x="69" y="88" width="22" height="12" rx="3" fill="#ffb800" />
+          <rect x="75" y="60" width="10" height="156" rx="2" fill="url(#tridentLight)" />
+          <rect x="75" y="102" width="10" height="114" opacity="0.35" fill="#7f1d1d" />
         </svg>
         <div class="film-sweep"></div>
         <span id="filmNumber" class="film-number">3</span>
@@ -69,26 +82,68 @@
       <p class="reel-caption">FORGING THE MASS ENTRY...</p>
     </div>
 
-    <!-- Stage 2: Crossed Swords Slash & SOET Crest -->
+    <!-- Stage 2: Crossed War Spears Slash & SOET Crest -->
     <div id="introStudio" class="intro-stage">
       <div class="sword-clash-stage">
-        <svg class="slash-sword sword-left" viewBox="0 0 220 220" aria-hidden="true">
-          <polygon points="18,16 175,155 160,170 8,32" fill="url(#steelGrad)" />
-          <rect x="148" y="160" width="44" height="10" rx="3" transform="rotate(-45 170 165)" fill="#ffb800" />
-          <rect x="172" y="166" width="12" height="36" rx="4" transform="rotate(-45 178 184)" fill="#7f1d1d" />
+        <!-- Left Forged War Spear -->
+        <svg class="slash-sword sword-left" viewBox="0 0 320 320" aria-hidden="true">
           <defs>
-            <linearGradient id="steelGrad" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id="spearEdgeL" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stop-color="#ffffff" />
-              <stop offset="60%" stop-color="#cbd5e1" />
-              <stop offset="100%" stop-color="#ffb800" />
+              <stop offset="55%" stop-color="#e2e8f0" />
+              <stop offset="100%" stop-color="#94a3b8" />
+            </linearGradient>
+            <linearGradient id="spearEdgeD" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#cbd5e1" />
+              <stop offset="100%" stop-color="#475569" />
+            </linearGradient>
+            <linearGradient id="shaftWood" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#451a03" />
+              <stop offset="50%" stop-color="#78350f" />
+              <stop offset="100%" stop-color="#1c0a00" />
+            </linearGradient>
+            <linearGradient id="bronzeCollar" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="50%" stop-color="#f59e0b" />
+              <stop offset="100%" stop-color="#92400e" />
             </linearGradient>
           </defs>
+          <!-- Long Wooden Shaft -->
+          <polygon points="88,96 95,89 298,292 291,299" fill="url(#shaftWood)" />
+          <!-- Crimson Leather Grip Wraps -->
+          <polygon points="145,153 152,146 184,178 177,185" fill="#991b1b" />
+          <polygon points="212,220 219,213 246,240 239,247" fill="#991b1b" />
+          <!-- Ornate Golden Ferrule Socket & Wings -->
+          <polygon points="78,94 94,78 112,96 96,112" fill="url(#bronzeCollar)" />
+          <polygon points="82,76 92,66 100,82 88,88" fill="#ffb800" />
+          <polygon points="76,82 66,92 82,100 88,88" fill="#b45309" />
+          <!-- Beveled Leaf-Shaped Spearhead (Light & Shadow halves + Ridge) -->
+          <polygon points="14,14 86,58 76,76" fill="url(#spearEdgeL)" />
+          <polygon points="14,14 58,86 76,76" fill="url(#spearEdgeD)" />
+          <line x1="14" y1="14" x2="82" y2="82" stroke="#ffffff" stroke-width="1.8" opacity="0.9" />
+          <!-- Butt Spike -->
+          <polygon points="291,299 298,292 312,312" fill="url(#bronzeCollar)" />
         </svg>
-        <svg class="slash-sword sword-right" viewBox="0 0 220 220" aria-hidden="true">
-          <polygon points="202,16 45,155 60,170 212,32" fill="url(#steelGrad)" />
-          <rect x="28" y="160" width="44" height="10" rx="3" transform="rotate(45 50 165)" fill="#ffb800" />
-          <rect x="36" y="166" width="12" height="36" rx="4" transform="rotate(45 42 184)" fill="#7f1d1d" />
+
+        <!-- Right Forged War Spear -->
+        <svg class="slash-sword sword-right" viewBox="0 0 320 320" aria-hidden="true">
+          <!-- Long Wooden Shaft -->
+          <polygon points="232,96 225,89 22,292 29,299" fill="url(#shaftWood)" />
+          <!-- Crimson Leather Grip Wraps -->
+          <polygon points="175,153 168,146 136,178 143,185" fill="#991b1b" />
+          <polygon points="108,220 101,213 74,240 81,247" fill="#991b1b" />
+          <!-- Ornate Golden Ferrule Socket & Wings -->
+          <polygon points="242,94 226,78 208,96 224,112" fill="url(#bronzeCollar)" />
+          <polygon points="238,76 228,66 220,82 232,88" fill="#ffb800" />
+          <polygon points="244,82 254,92 238,100 232,88" fill="#b45309" />
+          <!-- Beveled Leaf-Shaped Spearhead -->
+          <polygon points="306,14 234,58 244,76" fill="url(#spearEdgeL)" />
+          <polygon points="306,14 262,86 244,76" fill="url(#spearEdgeD)" />
+          <line x1="306" y1="14" x2="238" y2="82" stroke="#ffffff" stroke-width="1.8" opacity="0.9" />
+          <!-- Butt Spike -->
+          <polygon points="29,299 22,292 8,312" fill="url(#bronzeCollar)" />
         </svg>
+
         <div class="clash-flash"></div>
         <div class="studio-card">
           <img src="assets/nexora-crest.jpg" alt="MNR University NEXORA 2K27 Crest" class="intro-crest" />
@@ -99,13 +154,49 @@
       </div>
     </div>
 
-    <!-- Stage 3: Flying Knives / Daggers & Mass Dialogue -->
+    <!-- Stage 3: Detailed Combat Throwing Daggers & Mass Dialogue -->
     <div id="introTeaser" class="intro-stage">
       <div class="knives-barrage" aria-hidden="true">
-        <svg class="flying-dagger d1" viewBox="0 0 120 30"><polygon points="0,15 86,6 92,15 86,24" fill="#e2e8f0"/><rect x="86" y="3" width="6" height="24" fill="#ffb800"/><rect x="92" y="10" width="24" height="10" rx="3" fill="#991b1b"/></svg>
-        <svg class="flying-dagger d2" viewBox="0 0 120 30"><polygon points="0,15 86,6 92,15 86,24" fill="#e2e8f0"/><rect x="86" y="3" width="6" height="24" fill="#ffb800"/><rect x="92" y="10" width="24" height="10" rx="3" fill="#991b1b"/></svg>
-        <svg class="flying-dagger d3" viewBox="0 0 120 30"><polygon points="0,15 86,6 92,15 86,24" fill="#e2e8f0"/><rect x="86" y="3" width="6" height="24" fill="#ffb800"/><rect x="92" y="10" width="24" height="10" rx="3" fill="#991b1b"/></svg>
-        <svg class="flying-dagger d4" viewBox="0 0 120 30"><polygon points="0,15 86,6 92,15 86,24" fill="#e2e8f0"/><rect x="86" y="3" width="6" height="24" fill="#ffb800"/><rect x="92" y="10" width="24" height="10" rx="3" fill="#991b1b"/></svg>
+        <svg class="flying-dagger d1" viewBox="0 0 180 44">
+          <defs>
+            <linearGradient id="dagTop" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#cbd5e1"/></linearGradient>
+            <linearGradient id="dagBot" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/></linearGradient>
+          </defs>
+          <polygon points="2,22 108,9 114,22" fill="url(#dagTop)" />
+          <polygon points="2,22 108,35 114,22" fill="url(#dagBot)" />
+          <line x1="28" y1="22" x2="106" y2="22" stroke="#1e293b" stroke-width="1.8" />
+          <path d="M112,5 C119,12 119,32 112,39 L120,39 C125,31 125,13 120,5 Z" fill="#ffb800" />
+          <rect x="122" y="15" width="40" height="14" rx="3" fill="#450a0a" />
+          <path d="M128,15 L133,29 M138,15 L143,29 M148,15 L153,29" stroke="#f59e0b" stroke-width="2" />
+          <polygon points="162,15 176,22 162,29" fill="#ffb800" />
+        </svg>
+        <svg class="flying-dagger d2" viewBox="0 0 180 44">
+          <polygon points="2,22 108,9 114,22" fill="url(#dagTop)" />
+          <polygon points="2,22 108,35 114,22" fill="url(#dagBot)" />
+          <line x1="28" y1="22" x2="106" y2="22" stroke="#1e293b" stroke-width="1.8" />
+          <path d="M112,5 C119,12 119,32 112,39 L120,39 C125,31 125,13 120,5 Z" fill="#ffb800" />
+          <rect x="122" y="15" width="40" height="14" rx="3" fill="#450a0a" />
+          <path d="M128,15 L133,29 M138,15 L143,29 M148,15 L153,29" stroke="#f59e0b" stroke-width="2" />
+          <polygon points="162,15 176,22 162,29" fill="#ffb800" />
+        </svg>
+        <svg class="flying-dagger d3" viewBox="0 0 180 44">
+          <polygon points="2,22 108,9 114,22" fill="url(#dagTop)" />
+          <polygon points="2,22 108,35 114,22" fill="url(#dagBot)" />
+          <line x1="28" y1="22" x2="106" y2="22" stroke="#1e293b" stroke-width="1.8" />
+          <path d="M112,5 C119,12 119,32 112,39 L120,39 C125,31 125,13 120,5 Z" fill="#ffb800" />
+          <rect x="122" y="15" width="40" height="14" rx="3" fill="#450a0a" />
+          <path d="M128,15 L133,29 M138,15 L143,29 M148,15 L153,29" stroke="#f59e0b" stroke-width="2" />
+          <polygon points="162,15 176,22 162,29" fill="#ffb800" />
+        </svg>
+        <svg class="flying-dagger d4" viewBox="0 0 180 44">
+          <polygon points="2,22 108,9 114,22" fill="url(#dagTop)" />
+          <polygon points="2,22 108,35 114,22" fill="url(#dagBot)" />
+          <line x1="28" y1="22" x2="106" y2="22" stroke="#1e293b" stroke-width="1.8" />
+          <path d="M112,5 C119,12 119,32 112,39 L120,39 C125,31 125,13 120,5 Z" fill="#ffb800" />
+          <rect x="122" y="15" width="40" height="14" rx="3" fill="#450a0a" />
+          <path d="M128,15 L133,29 M138,15 L143,29 M148,15 L153,29" stroke="#f59e0b" stroke-width="2" />
+          <polygon points="162,15 176,22 162,29" fill="#ffb800" />
+        </svg>
       </div>
       <div class="teaser-sequence">
         <p id="teaserLine1" class="teaser-line">NO MERCY FOR BOREDOM.</p>
@@ -118,17 +209,29 @@
     <div id="introTitleSlam" class="intro-stage">
       <div class="shockwave-ring"></div>
       <div class="shockwave-ring second"></div>
-      <svg class="hero-trident-rise" viewBox="0 0 160 220" aria-hidden="true">
-        <path d="M80 4 L92 48 L86 55 L86 216 L74 216 L74 55 L68 48 Z" fill="url(#tridentFire)" />
-        <path d="M30 22 C24 72 44 102 74 106 L74 90 C54 86 44 66 46 34 L56 44 Z" fill="url(#tridentFire)" />
-        <path d="M130 22 C136 72 116 102 86 106 L86 90 C106 86 116 66 114 34 L104 44 Z" fill="url(#tridentFire)" />
+      <svg class="hero-trident-rise" viewBox="0 0 180 240" aria-hidden="true">
         <defs>
-          <linearGradient id="tridentFire" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id="tridentFireL" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#ffffff" />
-            <stop offset="35%" stop-color="#ffb800" />
-            <stop offset="100%" stop-color="#dc2626" />
+            <stop offset="40%" stop-color="#ffb800" />
+            <stop offset="100%" stop-color="#ea580c" />
+          </linearGradient>
+          <linearGradient id="tridentFireR" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f59e0b" />
+            <stop offset="100%" stop-color="#7f1d1d" />
           </linearGradient>
         </defs>
+        <!-- Central Forged Spear Prong -->
+        <polygon points="90,4 103,56 90,78" fill="url(#tridentFireL)" />
+        <polygon points="90,4 77,56 90,78" fill="url(#tridentFireR)" />
+        <!-- Left Curved Trishul Blade -->
+        <path d="M36,22 C18,68 40,108 84,114 L84,99 C54,93 43,66 49,35 L58,44 Z" fill="url(#tridentFireL)" />
+        <!-- Right Curved Trishul Blade -->
+        <path d="M144,22 C162,68 140,108 96,114 L96,99 C126,93 137,66 131,35 L122,44 Z" fill="url(#tridentFireR)" />
+        <!-- Ornate Lotus/Ring Guard & Shaft -->
+        <rect x="75" y="102" width="30" height="14" rx="4" fill="#ffb800" />
+        <circle cx="90" cy="109" r="5" fill="#dc2626" />
+        <rect x="84" y="76" width="12" height="160" rx="3" fill="url(#tridentFireL)" />
       </svg>
       <div class="slam-wrapper">
         <span class="slam-pre">THE MASS FRESHER'S FIESTA</span>

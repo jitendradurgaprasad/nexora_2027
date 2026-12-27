@@ -19,6 +19,12 @@
   const emberCtx = emberCanvas.getContext('2d');
   const embers = [];
   const bursts = [];
+  const threadNodes = [];
+  const cursorSparkles = [];
+  const THREAD_TTL_MS = 2000;
+  let lastCursorX = -999;
+  let lastCursorY = -999;
+  let lastCursorMoveAt = 0;
 
   function resizeEmberCanvas() {
     emberCanvas.width = window.innerWidth;
@@ -55,8 +61,31 @@
     }
   }
 
+  function drawStarSparkle(ctx, x, y, size, color, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const angle = (i * Math.PI) / 2;
+      const ox = Math.cos(angle) * size;
+      const oy = Math.sin(angle) * size;
+      const ix = Math.cos(angle + Math.PI / 4) * (size * 0.28);
+      const iy = Math.sin(angle + Math.PI / 4) * (size * 0.28);
+      if (i === 0) ctx.moveTo(ox, oy);
+      else ctx.lineTo(ox, oy);
+      ctx.lineTo(ix, iy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function renderParticles() {
+    const now = performance.now();
     emberCtx.clearRect(0, 0, emberCanvas.width, emberCanvas.height);
+
     for (const e of embers) {
       e.x += e.vx + Math.sin(e.y * 0.01) * 0.2;
       e.y += e.vy;
@@ -69,6 +98,78 @@
       emberCtx.fillStyle = `hsla(${e.hue}, 100%, 60%, ${e.alpha})`;
       emberCtx.fill();
     }
+
+    // Cursor Web Threads (vanish completely after 2 seconds)
+    for (let i = threadNodes.length - 1; i >= 0; i--) {
+      const n = threadNodes[i];
+      const age = now - n.createdAt;
+      if (age >= THREAD_TTL_MS) {
+        threadNodes.splice(i, 1);
+        continue;
+      }
+      n.x += n.vx;
+      n.y += n.vy;
+      n.vx *= 0.985;
+      n.vy *= 0.985;
+    }
+
+    for (let i = 0; i < threadNodes.length; i++) {
+      const a = threadNodes[i];
+      const lifeA = Math.max(0, 1 - (now - a.createdAt) / THREAD_TTL_MS);
+
+      for (let j = i + 1; j < threadNodes.length; j++) {
+        const b = threadNodes[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 115) {
+          const lifeB = Math.max(0, 1 - (now - b.createdAt) / THREAD_TTL_MS);
+          const alpha = Math.min(lifeA, lifeB) * (1 - dist / 115) * 0.65;
+          if (alpha > 0.01) {
+            emberCtx.beginPath();
+            emberCtx.moveTo(a.x, a.y);
+            emberCtx.quadraticCurveTo(
+              (a.x + b.x) * 0.5 + (a.curve || 0),
+              (a.y + b.y) * 0.5 - (a.curve || 0),
+              b.x,
+              b.y
+            );
+            emberCtx.strokeStyle = `hsla(${a.hue}, 100%, 68%, ${alpha})`;
+            emberCtx.lineWidth = 1.1;
+            emberCtx.stroke();
+          }
+        }
+      }
+
+      if (now - lastCursorMoveAt < THREAD_TTL_MS) {
+        const dCursor = Math.hypot(lastCursorX - a.x, lastCursorY - a.y);
+        if (dCursor < 130) {
+          const alpha = lifeA * (1 - dCursor / 130) * 0.72;
+          emberCtx.beginPath();
+          emberCtx.moveTo(a.x, a.y);
+          emberCtx.lineTo(lastCursorX, lastCursorY);
+          emberCtx.strokeStyle = `hsla(42, 100%, 72%, ${alpha})`;
+          emberCtx.lineWidth = 1.25;
+          emberCtx.stroke();
+        }
+      }
+    }
+
+    // Cursor Star Sparkles (vanish completely after 2 seconds)
+    for (let i = cursorSparkles.length - 1; i >= 0; i--) {
+      const sp = cursorSparkles[i];
+      const age = now - sp.createdAt;
+      if (age >= THREAD_TTL_MS) {
+        cursorSparkles.splice(i, 1);
+        continue;
+      }
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      const life = Math.max(0, 1 - age / THREAD_TTL_MS);
+      const twinkle = 0.65 + 0.35 * Math.sin(age * 0.018 + sp.phase);
+      drawStarSparkle(emberCtx, sp.x, sp.y, sp.size * (0.4 + 0.6 * life), sp.color, life * twinkle);
+    }
+
     for (let i = bursts.length - 1; i >= 0; i--) {
       const p = bursts[i];
       p.x += p.vx;
@@ -91,10 +192,46 @@
   requestAnimationFrame(renderParticles);
 
   const cursorGlow = document.getElementById('cursorGlow');
+  const SPARKLE_COLORS = ['#ffb800', '#ffffff', '#ff5500', '#22d3ee', '#f472b6'];
   window.addEventListener('pointermove', (e) => {
+    const x = e.clientX;
+    const y = e.clientY;
     if (cursorGlow) {
-      cursorGlow.style.left = `${e.clientX}px`;
-      cursorGlow.style.top = `${e.clientY}px`;
+      cursorGlow.style.left = `${x}px`;
+      cursorGlow.style.top = `${y}px`;
+    }
+
+    const now = performance.now();
+    const dist = Math.hypot(x - lastCursorX, y - lastCursorY);
+    lastCursorX = x;
+    lastCursorY = y;
+    lastCursorMoveAt = now;
+
+    if (dist >= 6) {
+      threadNodes.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        curve: (Math.random() - 0.5) * 18,
+        hue: [38, 15, 190, 335][Math.floor(Math.random() * 4)],
+        createdAt: now,
+      });
+      if (threadNodes.length > 72) threadNodes.shift();
+
+      for (let k = 0; k < 2; k++) {
+        cursorSparkles.push({
+          x: x + (Math.random() - 0.5) * 20,
+          y: y + (Math.random() - 0.5) * 20,
+          vx: (Math.random() - 0.5) * 0.75,
+          vy: (Math.random() - 0.5) * 0.75 - 0.2,
+          size: Math.random() * 5 + 3.5,
+          color: SPARKLE_COLORS[Math.floor(Math.random() * SPARKLE_COLORS.length)],
+          phase: Math.random() * Math.PI * 2,
+          createdAt: now,
+        });
+      }
+      if (cursorSparkles.length > 96) cursorSparkles.splice(0, cursorSparkles.length - 96);
     }
   });
 
